@@ -20,7 +20,7 @@ public class FlightService {
     }
 
     @Transactional(readOnly = true)
-    public List<FlightDto> search(String origin, String destination, LocalDate date) {
+    public List<FlightDto> search(String origin, String destination, LocalDate date, Integer maxPrice) {
         String from = origin.toUpperCase();
         String to = destination.toUpperCase();
 
@@ -34,9 +34,13 @@ public class FlightService {
             throw new BadRequestException("Date is in the past");
         }
 
-        return flights.search(from, to, date.atStartOfDay(), date.plusDays(1).atStartOfDay())
+        return flights.search(from, to, date.atStartOfDay(), date.plusDays(1).atStartOfDay(), maxPrice)
                 .stream()
                 .map(FlightDto::from)
                 .toList();
+    }
+
+    public Flight findByFlightId(String flightId) {
+        return flights.findByFlightId(flightId);
     }
 }

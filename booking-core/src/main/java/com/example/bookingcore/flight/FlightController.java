@@ -6,6 +6,7 @@ import java.util.Map;
 
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -24,8 +25,14 @@ public class FlightController {
     public List<FlightDto> search(
             @RequestParam String origin,
             @RequestParam String destination,
-            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
-        return service.search(origin, destination, date);
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+            @RequestParam (required=false) Integer max_price) {
+        return service.search(origin, destination, date, max_price);
+    }
+
+    @GetMapping("/flights/{flightId}")
+    public Flight findByFlightId(@PathVariable  String flightId) {
+        return service.findByFlightId(flightId);
     }
 
     @GetMapping("/airports")

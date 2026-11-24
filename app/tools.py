@@ -27,12 +27,12 @@ def _get(path: str, params: dict | None = None):
 
 # ---- tool implementations (READ-only) ----
 
-def search_flights(origin: str, destination: str, date: str):
+def search_flights(origin: str, destination: str, date: str, max_price: int | None = None):
     if not (IATA.match(origin) and IATA.match(destination)):
         return {"error": "origin and destination must be 3-letter airport codes"}
     if not DATE.match(date):
         return {"error": "date must be YYYY-MM-DD"}
-    data = _get("/flights/search", {"origin": origin, "destination": destination, "date": date})
+    data = _get("/flights/search", {"origin": origin, "destination": destination, "date": date, "max_price": max_price})
     if isinstance(data, dict) and "error" in data:
         return data
     return {"count": len(data), "flights": data}
@@ -67,6 +67,7 @@ TOOLS = [
                     "origin": {"type": "string", "description": "IATA code, e.g. DEL"},
                     "destination": {"type": "string", "description": "IATA code, e.g. BOM"},
                     "date": {"type": "string", "description": "Travel date, YYYY-MM-DD"},
+                    "max_price": {"type": "integer", "description": "Optional maximum price in INR"},
                 },
                 "required": ["origin", "destination", "date"],
             },

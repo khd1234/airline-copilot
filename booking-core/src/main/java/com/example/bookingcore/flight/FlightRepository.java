@@ -12,12 +12,16 @@ public interface FlightRepository extends JpaRepository<Flight, Long> {
             select f from Flight f
             where f.origin = :origin and f.destination = :destination
               and f.departure >= :from and f.departure < :to
+              and (:maxPrice is null or f.priceInr <= :maxPrice)  
             order by f.departure
             """)
     List<Flight> search(@Param("origin") String origin,
                         @Param("destination") String destination,
                         @Param("from") LocalDateTime from,
-                        @Param("to") LocalDateTime to);
+                        @Param("to") LocalDateTime to,
+                        @Param("maxPrice") Integer maxPrice);
 
     boolean existsByDepartureBetween(LocalDateTime from, LocalDateTime to);
+
+    Flight findByFlightId(String flightId);
 }
