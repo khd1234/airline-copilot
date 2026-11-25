@@ -2,6 +2,7 @@ package com.example.bookingcore.flight;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -23,5 +24,5 @@ public interface FlightRepository extends JpaRepository<Flight, Long> {
 
     boolean existsByDepartureBetween(LocalDateTime from, LocalDateTime to);
 
-    Flight findByFlightId(String flightId);
+    Optional<Flight> findByFlightId(String flightId);
 }

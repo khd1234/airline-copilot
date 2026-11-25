@@ -3,6 +3,7 @@ package com.example.bookingcore.flight;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -31,7 +32,7 @@ public class FlightController {
     }
 
     @GetMapping("/flights/{flightId}")
-    public Flight findByFlightId(@PathVariable  String flightId) {
+    public Optional<Flight> findByFlightId(@PathVariable  String flightId) {
         return service.findByFlightId(flightId);
     }
 

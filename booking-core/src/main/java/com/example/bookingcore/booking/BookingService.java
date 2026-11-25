@@ -1,17 +1,30 @@
 package com.example.bookingcore.booking;
 
+import java.security.SecureRandom;
+import java.time.LocalDateTime;
+
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.example.bookingcore.common.BadRequestException;
+import com.example.bookingcore.common.ConflictException;
 import com.example.bookingcore.common.NotFoundException;
+import com.example.bookingcore.flight.Flight;
+import com.example.bookingcore.flight.FlightRepository;
 
 @Service
 public class BookingService {
 
-    private final BookingRepository bookings;
+    // No I, O, 0 or 1, so a PNR is never misread over the phone.
+    private static final String PNR_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
-    public BookingService(BookingRepository bookings) {
+    private final SecureRandom random = new SecureRandom();
+    private final BookingRepository bookings;
+    private final FlightRepository flights;
+
+    public BookingService(BookingRepository bookings, FlightRepository flights) {
         this.bookings = bookings;
+        this.flights = flights;
     }
 
     @Transactional(readOnly = true)
@@ -19,5 +32,50 @@ public class BookingService {
         return bookings.findByPnr(pnr.toUpperCase())
                 .map(BookingDto::from)
                 .orElseThrow(() -> new NotFoundException("Booking not found"));
+    }
+
+    // One transaction: either the seats are taken AND the booking exists, or neither.
+    @Transactional
+    public BookingDto create(CreateBookingRequest request) {
+        Flight flight = flights.findByFlightId(request.flightId())
+                .orElseThrow(() -> new NotFoundException("Flight not found"));
+
+        if (flight.getDeparture().isBefore(LocalDateTime.now())) {
+            throw new BadRequestException("Flight has already departed");
+        }
+
+        int count = request.passengers().size();
+        if (flight.getSeatsLeft() < count) {
+            throw new ConflictException(
+                    "Only " + flight.getSeatsLeft() + " seat(s) left on this flight");
+        }
+
+        // No explicit save needed: Hibernate saves the changed flight at commit
+        // and checks @Version to catch a simultaneous booking.
+        flight.reserveSeats(count);
+
+        Booking booking = new Booking(
+                generatePnr(),
+                BookingStatus.PENDING_PAYMENT,
+                request.contactEmail().trim().toLowerCase(),
+                flight,
+                flight.getPriceInr() * count,
+                0);
+        request.passengers().forEach(p -> booking.addPassenger(p.fullName().trim()));
+
+        bookings.save(booking);
+        return BookingDto.from(booking);
+    }
+
+    private String generatePnr() {
+        String pnr;
+        do {
+            StringBuilder sb = new StringBuilder(6);
+            for (int i = 0; i < 6; i++) {
+                sb.append(PNR_CHARS.charAt(random.nextInt(PNR_CHARS.length())));
+            }
+            pnr = sb.toString();
+        } while (bookings.existsByPnr(pnr));
+        return pnr;
     }
 }

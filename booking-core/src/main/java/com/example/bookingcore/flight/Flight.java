@@ -9,6 +9,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Index;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 
 @Entity
 @Table(name = "flights",
@@ -21,6 +22,9 @@ public class Flight {
 
     @Column(nullable = false, unique = true)
     private String flightId;   // stored as flight_id, e.g. 6E202-DEL-BOM-2026-11-10
+
+    @Version
+    private Long version;   // Hibernate bumps this on every update to detect clashes
 
     private String flightNo;
     private String airline;
@@ -60,4 +64,11 @@ public class Flight {
     public String getFareType() { return fareType; }
     public int getPriceInr() { return priceInr; }
     public int getSeatsLeft() { return seatsLeft; }
+
+    public void reserveSeats(int count) {
+        if (count > seatsLeft) {
+            throw new IllegalStateException("Not enough seats");
+        }
+        this.seatsLeft -= count;
+    }
 }

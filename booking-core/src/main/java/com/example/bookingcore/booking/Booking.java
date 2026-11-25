@@ -1,12 +1,24 @@
 package com.example.bookingcore.booking;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 
+import com.example.bookingcore.flight.Flight;
+
+import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 
 @Entity
@@ -20,38 +32,54 @@ public class Booking {
     @Column(nullable = false, unique = true)
     private String pnr;
 
-    private String status;
-    private String passenger;
-    private String flightNo;
-    private String origin;
-    private String destination;
-    private LocalDateTime departure;
-    private String fareType;
+    @Enumerated(EnumType.STRING)   // stored as text, e.g. 'CONFIRMED'
+    @Column(nullable = false)
+    private BookingStatus status;
+
+    @Column(nullable = false)
+    private String contactEmail;
+
+    // Many bookings -> one flight. The FK column is named flight_pk to avoid
+    // confusion with flights.flight_id (the human-readable code).
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "flight_pk")
+    private Flight flight;
+
+    private int totalPriceInr;
     private int totalPaidInr;
+    private LocalDateTime createdAt;
+
+    // One booking -> many passengers. cascade = saving a booking saves its passengers too.
+    @OneToMany(mappedBy = "booking", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<Passenger> passengers = new ArrayList<>();
 
     protected Booking() {}
 
-    public Booking(String pnr, String status, String passenger, String flightNo, String origin,
-                   String destination, LocalDateTime departure, String fareType, int totalPaidInr) {
+    public Booking(String pnr, BookingStatus status, String contactEmail, Flight flight,
+                   int totalPriceInr, int totalPaidInr) {
         this.pnr = pnr;
         this.status = status;
-        this.passenger = passenger;
-        this.flightNo = flightNo;
-        this.origin = origin;
-        this.destination = destination;
-        this.departure = departure;
-        this.fareType = fareType;
+        this.contactEmail = contactEmail;
+        this.flight = flight;
+        this.totalPriceInr = totalPriceInr;
         this.totalPaidInr = totalPaidInr;
+        this.createdAt = LocalDateTime.now();
+    }
+
+    // Keeps both sides of the relationship in sync.
+    public void addPassenger(String fullName) {
+        Passenger p = new Passenger(fullName);
+        p.setBooking(this);
+        passengers.add(p);
     }
 
     public Long getId() { return id; }
     public String getPnr() { return pnr; }
-    public String getStatus() { return status; }
-    public String getPassenger() { return passenger; }
-    public String getFlightNo() { return flightNo; }
-    public String getOrigin() { return origin; }
-    public String getDestination() { return destination; }
-    public LocalDateTime getDeparture() { return departure; }
-    public String getFareType() { return fareType; }
+    public BookingStatus getStatus() { return status; }
+    public String getContactEmail() { return contactEmail; }
+    public Flight getFlight() { return flight; }
+    public int getTotalPriceInr() { return totalPriceInr; }
     public int getTotalPaidInr() { return totalPaidInr; }
+    public LocalDateTime getCreatedAt() { return createdAt; }
+    public List<Passenger> getPassengers() { return Collections.unmodifiableList(passengers); }
 }

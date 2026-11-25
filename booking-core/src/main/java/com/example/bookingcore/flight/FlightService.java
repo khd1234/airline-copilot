@@ -2,6 +2,7 @@ package com.example.bookingcore.flight;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -40,7 +41,7 @@ public class FlightService {
                 .toList();
     }
 
-    public Flight findByFlightId(String flightId) {
+    public Optional<Flight> findByFlightId(String flightId) {
         return flights.findByFlightId(flightId);
     }
 }

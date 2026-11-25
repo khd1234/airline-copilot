@@ -12,6 +12,7 @@ import org.springframework.stereotype.Component;
 
 import com.example.bookingcore.booking.Booking;
 import com.example.bookingcore.booking.BookingRepository;
+import com.example.bookingcore.booking.BookingStatus;
 import com.example.bookingcore.common.Airports;
 import com.example.bookingcore.farerule.FareRule;
 import com.example.bookingcore.farerule.FareRuleRepository;
@@ -46,8 +47,8 @@ public class DataSeeder implements CommandLineRunner {
     @Override
     public void run(String... args) {
         seedFareRules();
-        seedBookings();
         seedFlights();
+        seedBookings();
     }
 
     private void seedFareRules() {
@@ -65,11 +66,22 @@ public class DataSeeder implements CommandLineRunner {
 
     private void seedBookings() {
         if (bookings.count() > 0) return;
-        bookings.saveAll(List.of(
-                new Booking("ABC123", "CONFIRMED", "Ravi Kumar", "6E202", "DEL", "BOM",
-                        LocalDateTime.of(2026, 11, 20, 9, 40), "SAVER", 5200),
-                new Booking("XYZ789", "CANCELLED", "Anita Rao", "AI101", "BLR", "DEL",
-                        LocalDateTime.of(2026, 11, 18, 6, 15), "FLEX", 8900)));
+        // Samples are relative to today, so they always point at a flight that exists.
+        createSample("ABC123", BookingStatus.CONFIRMED, "Ravi Kumar", "6E202", "DEL", "BOM", 7);
+        createSample("XYZ789", BookingStatus.CANCELLED, "Anita Rao", "AI101", "BLR", "DEL", 5);
+    }
+
+    private void createSample(String pnr, BookingStatus status, String passenger,
+                              String flightNo, String origin, String destination, int daysAhead) {
+        LocalDate day = LocalDate.now().plusDays(daysAhead);
+        Flight flight = flights
+                .findByFlightId(flightNo + "-" + origin + "-" + destination + "-" + day)
+                .orElseThrow();
+        int price = flight.getPriceInr();
+        Booking booking = new Booking(pnr, status,
+                passenger.toLowerCase().replace(' ', '.') + "@example.com", flight, price, price);
+        booking.addPassenger(passenger);
+        bookings.save(booking);
     }
 
     private void seedFlights() {
