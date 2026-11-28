@@ -64,6 +64,11 @@ public class GlobalExceptionHandler {
                 HttpStatus.BAD_REQUEST, "Missing parameter '" + e.getParameterName() + "'");
     }
 
+    @ExceptionHandler(UnauthorizedException.class)
+    public ProblemDetail handleUnauthorized(UnauthorizedException e) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, e.getMessage());
+    }
+
     // Java says fullName, our JSON says full_name. Show the JSON name in errors.
     private static String toSnake(String field) {
         return field.replaceAll("([a-z0-9])([A-Z])", "$1_$2").toLowerCase();

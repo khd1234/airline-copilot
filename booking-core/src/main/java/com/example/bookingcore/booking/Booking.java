@@ -6,6 +6,7 @@ import java.util.Collections;
 import java.util.List;
 
 import com.example.bookingcore.flight.Flight;
+import com.example.bookingcore.user.User;
 
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
@@ -45,6 +46,10 @@ public class Booking {
     @JoinColumn(name = "flight_pk")
     private Flight flight;
 
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "user_id")
+    private User user;
+
     private int totalPriceInr;
     private int totalPaidInr;
     private LocalDateTime createdAt;
@@ -56,11 +61,12 @@ public class Booking {
     protected Booking() {}
 
     public Booking(String pnr, BookingStatus status, String contactEmail, Flight flight,
-                   int totalPriceInr, int totalPaidInr) {
+                   User user, int totalPriceInr, int totalPaidInr) {
         this.pnr = pnr;
         this.status = status;
         this.contactEmail = contactEmail;
         this.flight = flight;
+        this.user = user;
         this.totalPriceInr = totalPriceInr;
         this.totalPaidInr = totalPaidInr;
         this.createdAt = LocalDateTime.now();

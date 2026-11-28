@@ -1,4 +1,8 @@
 package com.example.bookingcore.seed;
+import com.example.bookingcore.user.Role;
+import com.example.bookingcore.user.User;
+import com.example.bookingcore.user.UserRepository;
+import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -36,51 +40,51 @@ public class DataSeeder implements CommandLineRunner {
     private final FlightRepository flights;
     private final BookingRepository bookings;
     private final FareRuleRepository fareRules;
+    private final UserRepository users;
+    private final PasswordEncoder passwordEncoder;
 
     public DataSeeder(FlightRepository flights, BookingRepository bookings,
-                      FareRuleRepository fareRules) {
+                      FareRuleRepository fareRules, UserRepository users,
+                      PasswordEncoder passwordEncoder) {
         this.flights = flights;
         this.bookings = bookings;
         this.fareRules = fareRules;
+        this.users = users;
+        this.passwordEncoder = passwordEncoder;
     }
 
     @Override
     public void run(String... args) {
         seedFareRules();
+        seedUsers();
         seedFlights();
         seedBookings();
     }
 
-    private void seedFareRules() {
-        if (fareRules.count() > 0) return;
-        fareRules.saveAll(List.of(
-                new FareRule("SAVER",
-                        "Allowed up to 24h before departure. Fee INR 3000 plus any fare difference.",
-                        "Refund minus INR 3500 fee. No refund within 4h of departure.",
-                        "15 kg check-in, 7 kg cabin."),
-                new FareRule("FLEX",
-                        "Free changes up to 2h before departure. Fare difference applies.",
-                        "Refund minus INR 1000 fee. No refund within 2h of departure.",
-                        "25 kg check-in, 7 kg cabin.")));
+    private void seedUsers() {
+        if (users.count() > 0) return;
+        // DEMO ONLY: remove these before deploying anywhere real.
+        users.save(new User("ravi@example.com", passwordEncoder.encode("Passw0rd!"), "Ravi Kumar", Role.CUSTOMER));
+        users.save(new User("anita@example.com", passwordEncoder.encode("Passw0rd!"), "Anita Rao", Role.CUSTOMER));
     }
 
     private void seedBookings() {
         if (bookings.count() > 0) return;
-        // Samples are relative to today, so they always point at a flight that exists.
-        createSample("ABC123", BookingStatus.CONFIRMED, "Ravi Kumar", "6E202", "DEL", "BOM", 7);
-        createSample("XYZ789", BookingStatus.CANCELLED, "Anita Rao", "AI101", "BLR", "DEL", 5);
+        User ravi = users.findByEmail("ravi@example.com").orElseThrow();
+        User anita = users.findByEmail("anita@example.com").orElseThrow();
+        createSample("ABC123", BookingStatus.CONFIRMED, ravi, "6E202", "DEL", "BOM", 7);
+        createSample("XYZ789", BookingStatus.CANCELLED, anita, "AI101", "BLR", "DEL", 5);
     }
 
-    private void createSample(String pnr, BookingStatus status, String passenger,
-                              String flightNo, String origin, String destination, int daysAhead) {
+    private void createSample(String pnr, BookingStatus status, User user, String flightNo,
+                              String origin, String destination, int daysAhead) {
         LocalDate day = LocalDate.now().plusDays(daysAhead);
         Flight flight = flights
                 .findByFlightId(flightNo + "-" + origin + "-" + destination + "-" + day)
                 .orElseThrow();
         int price = flight.getPriceInr();
-        Booking booking = new Booking(pnr, status,
-                passenger.toLowerCase().replace(' ', '.') + "@example.com", flight, price, price);
-        booking.addPassenger(passenger);
+        Booking booking = new Booking(pnr, status, user.getEmail(), flight, user, price, price);
+        booking.addPassenger(user.getFullName());
         bookings.save(booking);
     }
 
@@ -110,5 +114,18 @@ public class DataSeeder implements CommandLineRunner {
             }
             flights.saveAll(batch);
         }
+    }
+
+    private void seedFareRules() {
+        if (fareRules.count() > 0) return;
+        fareRules.saveAll(List.of(
+                new FareRule("SAVER",
+                        "Allowed up to 24h before departure. Fee INR 3000 plus any fare difference.",
+                        "Refund minus INR 3500 fee. No refund within 4h of departure.",
+                        "15 kg check-in, 7 kg cabin."),
+                new FareRule("FLEX",
+                        "Free changes up to 2h before departure. Fare difference applies.",
+                        "Refund minus INR 1000 fee. No refund within 2h of departure.",
+                        "25 kg check-in, 7 kg cabin.")));
     }
 }

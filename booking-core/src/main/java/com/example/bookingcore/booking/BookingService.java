@@ -1,42 +1,45 @@
 package com.example.bookingcore.booking;
 
-import java.security.SecureRandom;
-import java.time.LocalDateTime;
-
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-
 import com.example.bookingcore.common.BadRequestException;
 import com.example.bookingcore.common.ConflictException;
 import com.example.bookingcore.common.NotFoundException;
 import com.example.bookingcore.flight.Flight;
 import com.example.bookingcore.flight.FlightRepository;
+import com.example.bookingcore.user.User;
+import com.example.bookingcore.user.UserRepository;
+import java.security.SecureRandom;
+import java.time.LocalDateTime;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class BookingService {
 
-    // No I, O, 0 or 1, so a PNR is never misread over the phone.
     private static final String PNR_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
     private final SecureRandom random = new SecureRandom();
     private final BookingRepository bookings;
     private final FlightRepository flights;
+    private final UserRepository users;
 
-    public BookingService(BookingRepository bookings, FlightRepository flights) {
+    public BookingService(BookingRepository bookings, FlightRepository flights, UserRepository users) {
         this.bookings = bookings;
         this.flights = flights;
+        this.users = users;
     }
 
     @Transactional(readOnly = true)
-    public BookingDto getByPnr(String pnr) {
-        return bookings.findByPnr(pnr.toUpperCase())
+    public BookingDto getByPnr(String pnr, Long userId) {
+        return bookings.findByPnrAndUserId(pnr.toUpperCase(), userId)
                 .map(BookingDto::from)
                 .orElseThrow(() -> new NotFoundException("Booking not found"));
     }
 
-    // One transaction: either the seats are taken AND the booking exists, or neither.
     @Transactional
-    public BookingDto create(CreateBookingRequest request) {
+    public BookingDto create(CreateBookingRequest request, Long userId) {
+        User user = users.findById(userId)
+                .orElseThrow(() -> new NotFoundException("User not found"));
+
         Flight flight = flights.findByFlightId(request.flightId())
                 .orElseThrow(() -> new NotFoundException("Flight not found"));
 
@@ -50,8 +53,6 @@ public class BookingService {
                     "Only " + flight.getSeatsLeft() + " seat(s) left on this flight");
         }
 
-        // No explicit save needed: Hibernate saves the changed flight at commit
-        // and checks @Version to catch a simultaneous booking.
         flight.reserveSeats(count);
 
         Booking booking = new Booking(
@@ -59,6 +60,7 @@ public class BookingService {
                 BookingStatus.PENDING_PAYMENT,
                 request.contactEmail().trim().toLowerCase(),
                 flight,
+                user,
                 flight.getPriceInr() * count,
                 0);
         request.passengers().forEach(p -> booking.addPassenger(p.fullName().trim()));
