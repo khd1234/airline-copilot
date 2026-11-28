@@ -11,6 +11,8 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
+
 @RestController
 public class BookingController {
 
@@ -24,6 +26,11 @@ public class BookingController {
     @GetMapping("/bookings/{pnr}")
     public BookingDto get(@PathVariable String pnr, @AuthenticationPrincipal Jwt jwt) {
         return service.getByPnr(pnr, userId(jwt));
+    }
+
+    @GetMapping("/bookings")
+    public List<BookingDto> getBookings(@AuthenticationPrincipal Jwt jwt) {
+        return service.getByUserId(userId(jwt));
     }
 
     @PostMapping("/bookings")

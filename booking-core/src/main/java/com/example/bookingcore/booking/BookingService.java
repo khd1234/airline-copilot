@@ -1,5 +1,12 @@
 package com.example.bookingcore.booking;
 
+import java.security.SecureRandom;
+import java.time.LocalDateTime;
+import java.util.List;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
 import com.example.bookingcore.common.BadRequestException;
 import com.example.bookingcore.common.ConflictException;
 import com.example.bookingcore.common.NotFoundException;
@@ -7,10 +14,6 @@ import com.example.bookingcore.flight.Flight;
 import com.example.bookingcore.flight.FlightRepository;
 import com.example.bookingcore.user.User;
 import com.example.bookingcore.user.UserRepository;
-import java.security.SecureRandom;
-import java.time.LocalDateTime;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class BookingService {
@@ -33,6 +36,14 @@ public class BookingService {
         return bookings.findByPnrAndUserId(pnr.toUpperCase(), userId)
                 .map(BookingDto::from)
                 .orElseThrow(() -> new NotFoundException("Booking not found"));
+    }
+
+    @Transactional(readOnly = true)
+    public List<BookingDto> getByUserId(Long userId) {
+        return bookings.findByUserId(userId)
+                .stream()
+                .map(BookingDto::from)
+                .toList();
     }
 
     @Transactional
