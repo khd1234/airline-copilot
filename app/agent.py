@@ -2,7 +2,7 @@ import json
 import logging
 
 from .llm import chat_completion, create_stream, with_system
-from .tools import TOOLS, run_tool
+from .tools import TOOLS, ToolContext, run_tool
 
 log = logging.getLogger("copilot.agent")
 
@@ -24,7 +24,8 @@ def _assistant_message(content: str, calls: list[dict]) -> dict:
     return {"role": "assistant", "content": content or "", "tool_calls": tool_calls}
 
 
-def run_agent(messages: list[dict]) -> dict:
+def run_agent(messages: list[dict], token: str | None) -> dict:
+    ctx = ToolContext(token=token)
     convo = list(messages)  # user/assistant history; system prompt added per call
     trace = []
     provider = None
@@ -51,7 +52,7 @@ def run_agent(messages: list[dict]) -> dict:
         convo.append(_assistant_message(msg.content, calls))
 
         for c in calls:
-            result = run_tool(c["name"], c["arguments"])
+            result = run_tool(c["name"], c["arguments"], ctx)
             log.info("tool %s(%s) -> %s", c["name"], c["arguments"], json.dumps(result)[:150])
             trace.append(
                 {"tool": c["name"], "arguments": c["arguments"], "result_preview": json.dumps(result)[:200]}
@@ -61,8 +62,9 @@ def run_agent(messages: list[dict]) -> dict:
     return {"reply": "Sorry, I couldn't complete that request.", "trace": trace, "provider": provider}
 
 
-def stream_agent(messages: list[dict]):
+def stream_agent(messages: list[dict], token: str | None):
     """Same loop as run_agent, but yields events as they happen."""
+    ctx = ToolContext(token=token)
     convo = list(messages)
     provider = None
 
@@ -115,12 +117,13 @@ def stream_agent(messages: list[dict]):
 
         for c in call_list:
             yield {"type": "tool_start", "name": c["name"], "arguments": c["arguments"]}
-            result = run_tool(c["name"], c["arguments"])
+            result = run_tool(c["name"], c["arguments"], ctx)
+            if isinstance(result, dict) and result.get("status") == 401:
+                # Token expired or invalid: stop, and let the UI send the user to login.
+                yield {"type": "auth_expired"}
+                return
             ok = not (isinstance(result, dict) and "error" in result)
-            tool_result = {"type": "tool_result", "name": c["name"], "ok": ok}
-            if c["name"] == "search_flights" and ok:
-                tool_result["flight_results"] = result.get("flights", [])
-            yield tool_result
+            yield {"type": "tool_result", "name": c["name"], "ok": ok}
             convo.append({"role": "tool", "tool_call_id": c["id"], "content": json.dumps(result)})
 
     yield {"type": "error", "message": "Sorry, I couldn't complete that request."}

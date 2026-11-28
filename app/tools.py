@@ -1,5 +1,6 @@
 import json
 import re
+from dataclasses import dataclass
 
 import httpx
 
@@ -10,10 +11,18 @@ DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 PNR = re.compile(r"^[A-Za-z0-9]{6}$")
 
 
-def _get(path: str, params: dict | None = None):
+@dataclass(frozen=True)
+class ToolContext:
+    """Server-side info for a tool call. The model never sees or controls this."""
+
+    token: str | None = None
+
+
+def _get(path: str, params: dict | None = None, token: str | None = None):
     """Call the booking API. Errors become {"error": ...} so the model can explain."""
+    headers = {"Authorization": f"Bearer {token}"} if token else {}
     try:
-        r = httpx.get(f"{BOOKING_API_URL}{path}", params=params, timeout=10)
+        r = httpx.get(f"{BOOKING_API_URL}{path}", params=params, headers=headers, timeout=10)
     except httpx.HTTPError:
         return {"error": "Booking service is unreachable"}
     if r.status_code == 200:
@@ -22,35 +31,53 @@ def _get(path: str, params: dict | None = None):
         detail = r.json().get("detail", "")
     except ValueError:
         detail = ""
-    return {"error": detail or f"Booking service error {r.status_code}"}
+    return {"error": detail or f"Booking service error {r.status_code}", "status": r.status_code}
 
 
-# ---- tool implementations (READ-only) ----
+# Every tool now takes ctx first. Only the tools that need the user's identity use it.
 
-def search_flights(origin: str, destination: str, date: str, max_price: int | None = None):
+def search_flights(ctx: ToolContext, origin: str, destination: str, date: str):
     if not (IATA.match(origin) and IATA.match(destination)):
         return {"error": "origin and destination must be 3-letter airport codes"}
     if not DATE.match(date):
         return {"error": "date must be YYYY-MM-DD"}
-    data = _get("/flights/search", {"origin": origin, "destination": destination, "date": date, "max_price": max_price})
+    # Public endpoint: deliberately no token.
+    data = _get("/flights/search", {"origin": origin, "destination": destination, "date": date})
     if isinstance(data, dict) and "error" in data:
         return data
     return {"count": len(data), "flights": data}
 
 
-def get_booking(pnr: str):
+def get_booking(ctx: ToolContext, pnr: str):
     if not PNR.match(pnr):
         return {"error": "pnr must be 6 letters or digits"}
-    return _get(f"/bookings/{pnr}")
+    return _get(f"/bookings/{pnr}", token=ctx.token)   # the user's token
 
 
-def get_fare_rules(fare_type: str):
+def get_fare_rules(ctx: ToolContext, fare_type: str):
     if not re.match(r"^[A-Za-z]{3,10}$", fare_type):
         return {"error": "invalid fare type"}
     return _get(f"/fare-rules/{fare_type}")
 
-def list_airports():
+def list_airports(ctx: ToolContext):
     return _get("/airports")
+
+
+def run_tool(name: str, raw_arguments: str, ctx: ToolContext):
+    """Run a tool the model asked for. Never raises: errors go back to the model."""
+    fn = REGISTRY.get(name)
+    if not fn:
+        return {"error": f"unknown tool '{name}'"}
+    try:
+        args = json.loads(raw_arguments or "{}")
+    except json.JSONDecodeError:
+        return {"error": "arguments were not valid JSON"}
+    if not isinstance(args, dict):
+        return {"error": "arguments must be a JSON object"}
+    try:
+        return fn(ctx, **args)   # ctx comes from the server; args come from the model
+    except TypeError as e:
+        return {"error": f"bad arguments: {e}"}
 
 
 # ---- what the model sees ----
@@ -113,20 +140,3 @@ REGISTRY = {
     "get_fare_rules": get_fare_rules,
     "list_airports": list_airports,
 }
-
-
-def run_tool(name: str, raw_arguments: str):
-    """Run a tool the model asked for. Never raises: errors go back to the model."""
-    fn = REGISTRY.get(name)
-    if not fn:
-        return {"error": f"unknown tool '{name}'"}
-    try:
-        args = json.loads(raw_arguments or "{}")
-    except json.JSONDecodeError:
-        return {"error": "arguments were not valid JSON"}
-    if not isinstance(args, dict):
-        return {"error": "arguments must be a JSON object"}
-    try:
-        return fn(**args)
-    except TypeError as e:
-        return {"error": f"bad arguments: {e}"}

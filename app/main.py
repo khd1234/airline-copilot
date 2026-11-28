@@ -3,7 +3,7 @@ import logging
 from typing import Literal
 
 import openai
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
@@ -47,6 +47,12 @@ def friendly_error(e: Exception) -> tuple[int, str]:
         return 502, f"LLM provider error ({e.status_code})."
     return 500, "Unexpected server error."
 
+def require_token(authorization: str | None = Header(default=None)) -> str:
+    """Pull the bearer token from the Authorization header. Spring does the real check."""
+    if not authorization or not authorization.lower().startswith("bearer "):
+        raise HTTPException(status_code=401, detail="Missing access token")
+    return authorization[7:].strip()
+
 
 @app.get("/health")
 def health():
@@ -57,11 +63,11 @@ def health():
 
 
 @app.post("/chat")
-def chat(req: ChatRequest):
+def chat(req: ChatRequest, token: str = Depends(require_token)):
     """Agent endpoint: the model may call tools before answering."""
     messages = [m.model_dump() for m in req.messages]
     try:
-        return run_agent(messages)
+        return run_agent(messages, token)
     except Exception as e:
         log.exception("chat failed")
         status, msg = friendly_error(e)
@@ -69,7 +75,7 @@ def chat(req: ChatRequest):
 
 
 @app.post("/chat/stream")
-def chat_stream(req: ChatRequest):
+def chat_stream(req: ChatRequest, token: str = Depends(require_token)):
     """Streaming agent: progress events plus tokens."""
     messages = [m.model_dump() for m in req.messages]
 
