@@ -81,7 +81,7 @@ def chat_stream(req: ChatRequest, token: str = Depends(require_token)):
 
     def event_stream():
         try:
-            for event in stream_agent(messages):
+            for event in stream_agent(messages, token):
                 yield f"data: {json.dumps(event)}\n\n"
         except Exception as e:
             log.exception("stream failed")
