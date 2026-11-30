@@ -1,6 +1,5 @@
 package com.example.bookingcore.booking;
 
-import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -11,26 +10,29 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.List;
+import com.example.bookingcore.common.PaymentDeclinedException;
+import com.example.bookingcore.payment.PayRequest;
+import com.example.bookingcore.payment.PaymentService;
+
+import jakarta.validation.Valid;
 
 @RestController
 public class BookingController {
 
     private final BookingService service;
+    private final PaymentService paymentService;
+    private final CancellationService cancellationService;
 
-    public BookingController(BookingService service) {
+    public BookingController(BookingService service, PaymentService paymentService,
+                             CancellationService cancellationService) {
         this.service = service;
+        this.paymentService = paymentService;
+        this.cancellationService = cancellationService;
     }
 
-    // @AuthenticationPrincipal Jwt = the verified token of whoever is calling.
     @GetMapping("/bookings/{pnr}")
     public BookingDto get(@PathVariable String pnr, @AuthenticationPrincipal Jwt jwt) {
         return service.getByPnr(pnr, userId(jwt));
-    }
-
-    @GetMapping("/bookings")
-    public List<BookingDto> getBookings(@AuthenticationPrincipal Jwt jwt) {
-        return service.getByUserId(userId(jwt));
     }
 
     @PostMapping("/bookings")
@@ -39,7 +41,29 @@ public class BookingController {
         return ResponseEntity.status(HttpStatus.CREATED).body(service.create(request, userId(jwt)));
     }
 
-    // We put the user id in the token's "sub" (subject) claim.
+    @PostMapping("/bookings/{pnr}/pay")
+    public BookingDto pay(@PathVariable String pnr, @Valid @RequestBody PayRequest request,
+                          @AuthenticationPrincipal Jwt jwt) {
+        PaymentService.PaymentResult result =
+                paymentService.pay(pnr, userId(jwt), request.paymentToken());
+        if (result.declined()) {
+            // Thrown AFTER the service committed, so the FAILED payment record is kept.
+            throw new PaymentDeclinedException(result.declineReason());
+        }
+        return result.booking();
+    }
+
+    @GetMapping("/bookings/{pnr}/cancellation-quote")
+    public CancellationDto cancellationQuote(@PathVariable String pnr,
+                                             @AuthenticationPrincipal Jwt jwt) {
+        return cancellationService.quote(pnr, userId(jwt));
+    }
+
+    @PostMapping("/bookings/{pnr}/cancel")
+    public CancellationDto cancel(@PathVariable String pnr, @AuthenticationPrincipal Jwt jwt) {
+        return cancellationService.cancel(pnr, userId(jwt));
+    }
+
     private static Long userId(Jwt jwt) {
         return Long.valueOf(jwt.getSubject());
     }

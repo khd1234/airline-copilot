@@ -71,4 +71,8 @@ public class Flight {
         }
         this.seatsLeft -= count;
     }
+
+    public void releaseSeats(int count) {
+        this.seatsLeft += count;
+    }
 }

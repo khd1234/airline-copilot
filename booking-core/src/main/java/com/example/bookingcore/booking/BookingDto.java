@@ -19,7 +19,8 @@ public record BookingDto(
         LocalDateTime arrival,
         @JsonProperty("fare_type") String fareType,
         @JsonProperty("total_price_inr") int totalPriceInr,
-        @JsonProperty("total_paid_inr") int totalPaidInr) {
+        @JsonProperty("total_paid_inr") int totalPaidInr,
+        @JsonProperty("refunded_inr") int refundedInr) {
 
     public static BookingDto from(Booking b) {
         Flight f = b.getFlight();
@@ -37,6 +38,7 @@ public record BookingDto(
                 f.getArrival(),
                 f.getFareType(),
                 b.getTotalPriceInr(),
-                b.getTotalPaidInr());
+                b.getTotalPaidInr(),
+                b.getRefundedInr());
     }
 }

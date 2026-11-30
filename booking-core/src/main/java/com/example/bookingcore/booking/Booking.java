@@ -53,6 +53,8 @@ public class Booking {
     private int totalPriceInr;
     private int totalPaidInr;
     private LocalDateTime createdAt;
+    private int refundedInr;
+    private LocalDateTime cancelledAt;
 
     // One booking -> many passengers. cascade = saving a booking saves its passengers too.
     @OneToMany(mappedBy = "booking", cascade = CascadeType.ALL, orphanRemoval = true)
@@ -72,13 +74,6 @@ public class Booking {
         this.createdAt = LocalDateTime.now();
     }
 
-    // Keeps both sides of the relationship in sync.
-    public void addPassenger(String fullName) {
-        Passenger p = new Passenger(fullName);
-        p.setBooking(this);
-        passengers.add(p);
-    }
-
     public Long getId() { return id; }
     public String getPnr() { return pnr; }
     public BookingStatus getStatus() { return status; }
@@ -88,4 +83,24 @@ public class Booking {
     public int getTotalPaidInr() { return totalPaidInr; }
     public LocalDateTime getCreatedAt() { return createdAt; }
     public List<Passenger> getPassengers() { return Collections.unmodifiableList(passengers); }
+    public int getRefundedInr() { return refundedInr; }
+    public LocalDateTime getCancelledAt() { return cancelledAt; }
+
+    // Keeps both sides of the relationship in sync.
+    public void addPassenger(String fullName) {
+        Passenger p = new Passenger(fullName);
+        p.setBooking(this);
+        passengers.add(p);
+    }
+
+    public void confirmPayment(int amountInr) {
+        this.status = BookingStatus.CONFIRMED;
+        this.totalPaidInr = amountInr;
+    }
+
+    public void cancel(int refundInr) {
+        this.status = BookingStatus.CANCELLED;
+        this.refundedInr = refundInr;
+        this.cancelledAt = LocalDateTime.now();
+    }
 }

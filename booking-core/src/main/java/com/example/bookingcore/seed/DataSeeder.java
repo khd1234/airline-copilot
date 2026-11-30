@@ -1,9 +1,4 @@
 package com.example.bookingcore.seed;
-import com.example.bookingcore.user.Role;
-import com.example.bookingcore.user.User;
-import com.example.bookingcore.user.UserRepository;
-import org.springframework.security.crypto.password.PasswordEncoder;
-
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -12,6 +7,7 @@ import java.util.Objects;
 import java.util.Random;
 
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
 import com.example.bookingcore.booking.Booking;
@@ -22,6 +18,13 @@ import com.example.bookingcore.farerule.FareRule;
 import com.example.bookingcore.farerule.FareRuleRepository;
 import com.example.bookingcore.flight.Flight;
 import com.example.bookingcore.flight.FlightRepository;
+import com.example.bookingcore.payment.Payment;
+import com.example.bookingcore.payment.PaymentRepository;
+import com.example.bookingcore.payment.PaymentType;
+import com.example.bookingcore.user.Role;
+import com.example.bookingcore.user.User;
+import com.example.bookingcore.user.UserRepository;
+
 
 /** Runs once at startup and fills the database with demo data (safe to re-run). */
 @Component
@@ -42,15 +45,17 @@ public class DataSeeder implements CommandLineRunner {
     private final FareRuleRepository fareRules;
     private final UserRepository users;
     private final PasswordEncoder passwordEncoder;
+    private final PaymentRepository payments;
 
     public DataSeeder(FlightRepository flights, BookingRepository bookings,
                       FareRuleRepository fareRules, UserRepository users,
-                      PasswordEncoder passwordEncoder) {
+                      PasswordEncoder passwordEncoder, PaymentRepository payments) {
         this.flights = flights;
         this.bookings = bookings;
         this.fareRules = fareRules;
         this.users = users;
         this.passwordEncoder = passwordEncoder;
+        this.payments = payments;
     }
 
     @Override
@@ -83,9 +88,21 @@ public class DataSeeder implements CommandLineRunner {
                 .findByFlightId(flightNo + "-" + origin + "-" + destination + "-" + day)
                 .orElseThrow();
         int price = flight.getPriceInr();
-        Booking booking = new Booking(pnr, status, user.getEmail(), flight, user, price, price);
+
+        // Every sample was paid for. A "cancelled" one is paid, then cancelled with a refund.
+        Booking booking = new Booking(pnr, BookingStatus.CONFIRMED, user.getEmail(), flight, user, price, price);
         booking.addPassenger(user.getFullName());
+        int refund = 0;
+        if (status == BookingStatus.CANCELLED) {
+            refund = Math.max(0, price - 1000);
+            booking.cancel(refund);
+        }
         bookings.save(booking);
+
+        payments.save(Payment.succeeded(booking, PaymentType.CHARGE, price, "ch_seed_" + pnr));
+        if (refund > 0) {
+            payments.save(Payment.succeeded(booking, PaymentType.REFUND, refund, "re_seed_" + pnr));
+        }
     }
 
     private void seedFlights() {
@@ -121,11 +138,11 @@ public class DataSeeder implements CommandLineRunner {
         fareRules.saveAll(List.of(
                 new FareRule("SAVER",
                         "Allowed up to 24h before departure. Fee INR 3000 plus any fare difference.",
-                        "Refund minus INR 3500 fee. No refund within 4h of departure.",
+                        3500, 4,
                         "15 kg check-in, 7 kg cabin."),
                 new FareRule("FLEX",
                         "Free changes up to 2h before departure. Fare difference applies.",
-                        "Refund minus INR 1000 fee. No refund within 2h of departure.",
+                        1000, 2,
                         "25 kg check-in, 7 kg cabin.")));
     }
 }
