@@ -53,6 +53,12 @@ def get_booking(ctx: ToolContext, pnr: str):
         return {"error": "pnr must be 6 letters or digits"}
     return _get(f"/bookings/{pnr}", token=ctx.token)   # the user's token
 
+def list_my_bookings(ctx: ToolContext):
+    data = _get("/bookings", token=ctx.token)
+    if isinstance(data, dict) and "error" in data:
+        return data
+    return {"count": len(data), "bookings": data}
+
 
 def get_fare_rules(ctx: ToolContext, fare_type: str):
     if not re.match(r"^[A-Za-z]{3,10}$", fare_type):
@@ -132,11 +138,20 @@ TOOLS = [
             "parameters": {"type": "object", "properties": {}, "required": []},
         },
     },
+    {
+        "type": "function",
+        "function": {
+            "name": "list_my_bookings",
+            "description": "List all bookings for the current user.",
+            "parameters": {"type": "object", "properties": {}, "required": []},
+        },
+    },
 ]
 
 REGISTRY = {
     "search_flights": search_flights,
     "get_booking": get_booking,
+    "list_my_bookings": list_my_bookings,
     "get_fare_rules": get_fare_rules,
     "list_airports": list_airports,
 }

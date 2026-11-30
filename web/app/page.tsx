@@ -11,6 +11,8 @@ const TOOL_LABELS: Record<string, string> = {
   search_flights: "Searching flights",
   get_booking: "Looking up booking",
   get_fare_rules: "Checking fare rules",
+  list_airports: "Listing airports",
+  list_my_bookings: "Listing your bookings",
 };
 
 function finishTool(tools: ToolStatus[], name: string, ok: boolean): ToolStatus[] {
