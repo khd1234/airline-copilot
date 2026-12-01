@@ -1,0 +1,148 @@
+{
+  "info": {
+    "name": "Airline Copilot API",
+    "description": "Spring Boot booking API and FastAPI copilot endpoints. Run Login or Register first; the response script saves the JWT as the accessToken environment variable.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "noauth"
+  },
+  "variable": [
+    { "key": "springUrl", "value": "http://localhost:8080" },
+    { "key": "agentUrl", "value": "http://localhost:8000" },
+    { "key": "accessToken", "value": "" },
+    { "key": "email", "value": "ravi@example.com" },
+    { "key": "password", "value": "password123" },
+    { "key": "fullName", "value": "Ravi Kumar" },
+    { "key": "pnr", "value": "ABC123" },
+    { "key": "flightId", "value": "6E202-DEL-BOM-2026-12-03" },
+    { "key": "origin", "value": "DEL" },
+    { "key": "destination", "value": "BOM" },
+    { "key": "travelDate", "value": "2026-12-03" },
+    { "key": "fareType", "value": "SAVER" },
+    { "key": "paymentToken", "value": "tok_success" }
+  ],
+  "item": [
+    {
+      "name": "Spring Boot",
+      "item": [
+        {
+          "name": "Auth",
+          "item": [
+            {
+              "name": "Register",
+              "request": {
+                "method": "POST",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\",\n  \"full_name\": \"{{fullName}}\"\n}", "options": { "raw": { "language": "json" } } },
+                "url": "{{springUrl}}/auth/register"
+              },
+              "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["if (pm.response.code === 201 || pm.response.code === 200) {", "  const body = pm.response.json();", "  if (body.access_token) pm.environment.set('accessToken', body.access_token);", "}"] } }]
+            },
+            {
+              "name": "Login",
+              "request": {
+                "method": "POST",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}", "options": { "raw": { "language": "json" } } },
+                "url": "{{springUrl}}/auth/login"
+              },
+              "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["if (pm.response.code === 200) {", "  const body = pm.response.json();", "  if (body.access_token) pm.environment.set('accessToken', body.access_token);", "}"] } }]
+            }
+          ]
+        },
+        {
+          "name": "Public lookup",
+          "item": [
+            {
+              "name": "List airports",
+              "request": { "method": "GET", "url": "{{springUrl}}/airports" }
+            },
+            {
+              "name": "Search flights",
+              "request": { "method": "GET", "url": "{{springUrl}}/flights/search?origin={{origin}}&destination={{destination}}&date={{travelDate}}" }
+            },
+            {
+              "name": "Get flight by ID",
+              "request": { "method": "GET", "url": "{{springUrl}}/flights/{{flightId}}" }
+            },
+            {
+              "name": "Get fare rules",
+              "request": { "method": "GET", "url": "{{springUrl}}/fare-rules/{{fareType}}" }
+            }
+          ]
+        },
+        {
+          "name": "Bookings (login required)",
+          "item": [
+            {
+              "name": "Create booking",
+              "request": {
+                "method": "POST",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }] },
+                "body": { "mode": "raw", "raw": "{\n  \"flight_id\": \"{{flightId}}\",\n  \"passengers\": [\n    { \"full_name\": \"{{fullName}}\" }\n  ],\n  \"contact_email\": \"{{email}}\"\n}", "options": { "raw": { "language": "json" } } },
+                "url": "{{springUrl}}/bookings"
+              }
+            },
+            {
+              "name": "Get booking by PNR",
+              "request": { "method": "GET", "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }] }, "url": "{{springUrl}}/bookings/{{pnr}}" }
+            },
+            {
+              "name": "Pay for booking (mock token)",
+              "request": {
+                "method": "POST",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }] },
+                "body": { "mode": "raw", "raw": "{\n  \"payment_token\": \"{{paymentToken}}\"\n}", "options": { "raw": { "language": "json" } } },
+                "url": "{{springUrl}}/bookings/{{pnr}}/pay"
+              }
+            },
+            {
+              "name": "List booking payment ledger",
+              "request": { "method": "GET", "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }] }, "url": "{{springUrl}}/bookings/{{pnr}}/payments" }
+            },
+            {
+              "name": "Get cancellation quote",
+              "request": { "method": "GET", "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }] }, "url": "{{springUrl}}/bookings/{{pnr}}/cancellation-quote" }
+            },
+            {
+              "name": "Cancel booking",
+              "request": { "method": "POST", "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }] }, "url": "{{springUrl}}/bookings/{{pnr}}/cancel" }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "FastAPI Copilot",
+      "item": [
+        {
+          "name": "Health",
+          "request": { "method": "GET", "url": "{{agentUrl}}/health" }
+        },
+        {
+          "name": "Chat (JSON response)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }] },
+            "body": { "mode": "raw", "raw": "{\n  \"messages\": [\n    { \"role\": \"user\", \"content\": \"Find flights from Delhi to Mumbai on 2026-12-03\" }\n  ]\n}", "options": { "raw": { "language": "json" } } },
+            "url": "{{agentUrl}}/chat"
+          }
+        },
+        {
+          "name": "Chat (streaming SSE)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Accept", "value": "text/event-stream" }],
+            "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }] },
+            "body": { "mode": "raw", "raw": "{\n  \"messages\": [\n    { \"role\": \"user\", \"content\": \"What are the fare rules for SAVER?\" }\n  ]\n}", "options": { "raw": { "language": "json" } } },
+            "url": "{{agentUrl}}/chat/stream"
+          }
+        }
+      ]
+    }
+  ]
+}

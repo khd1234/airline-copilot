@@ -1,6 +1,7 @@
 package com.example.bookingcore.payment;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -61,5 +62,16 @@ public class PaymentService {
         payments.save(Payment.succeeded(booking, PaymentType.CHARGE, amount, result.reference()));
         booking.confirmPayment(amount);   // saved automatically at commit (dirty checking)
         return new PaymentResult(BookingDto.from(booking), null);
+    }
+
+    @Transactional(readOnly = true)
+    public List<PaymentDto> getPaymentsForBooking(String pnr, Long userId) {
+        Booking booking = bookings.findByPnrAndUserId(pnr.toUpperCase(), userId)
+            .orElseThrow(() -> new NotFoundException("Booking not found"));
+        
+            return payments.findByBookingIdOrderByCreatedAtAsc(booking.getId())
+                .stream()
+                .map(PaymentDto::from)
+                .toList();
     }
 }

@@ -68,4 +68,5 @@ public class Payment {
     public int getAmountInr() { return amountInr; }
     public String getGatewayRef() { return gatewayRef; }
     public String getFailureReason() { return failureReason; }
+    public LocalDateTime getCreatedAt() { return createdAt; }
 }
