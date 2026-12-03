@@ -20,7 +20,8 @@
     { "key": "destination", "value": "BOM" },
     { "key": "travelDate", "value": "2026-12-03" },
     { "key": "fareType", "value": "SAVER" },
-    { "key": "paymentToken", "value": "tok_success" }
+    { "key": "paymentToken", "value": "tok_success" },
+    { "key": "pendingActionId", "value": "" }
   ],
   "item": [
     {
@@ -69,6 +70,63 @@
             {
               "name": "Get fare rules",
               "request": { "method": "GET", "url": "{{springUrl}}/fare-rules/{{fareType}}" }
+            }
+          ]
+        },
+        {
+          "name": "Pending actions (login required)",
+          "item": [
+            {
+              "name": "Propose booking",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "Content-Type", "value": "application/json" },
+                  { "key": "Idempotency-Key", "value": "{{$guid}}" },
+                  { "key": "X-Source", "value": "postman" }
+                ],
+                "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }] },
+                "body": { "mode": "raw", "raw": "{\n  \"flight_id\": \"{{flightId}}\",\n  \"passengers\": [\n    { \"full_name\": \"{{fullName}}\" }\n  ],\n  \"contact_email\": \"{{email}}\"\n}", "options": { "raw": { "language": "json" } } },
+                "url": "{{springUrl}}/pending-actions/book"
+              },
+              "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["if (pm.response.code === 201 || pm.response.code === 200) {", "  const body = pm.response.json();", "  if (body.id) pm.collectionVariables.set('pendingActionId', body.id);", "}"] } }]
+            },
+            {
+              "name": "Propose cancellation",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "Content-Type", "value": "application/json" },
+                  { "key": "Idempotency-Key", "value": "{{$guid}}" },
+                  { "key": "X-Source", "value": "postman" }
+                ],
+                "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }] },
+                "body": { "mode": "raw", "raw": "{\n  \"pnr\": \"{{pnr}}\"\n}", "options": { "raw": { "language": "json" } } },
+                "url": "{{springUrl}}/pending-actions/cancel"
+              },
+              "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["if (pm.response.code === 201 || pm.response.code === 200) {", "  const body = pm.response.json();", "  if (body.id) pm.collectionVariables.set('pendingActionId', body.id);", "}"] } }]
+            },
+            {
+              "name": "List my pending actions",
+              "request": { "method": "GET", "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }] }, "url": "{{springUrl}}/pending-actions" }
+            },
+            {
+              "name": "Get pending action by ID",
+              "request": { "method": "GET", "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }] }, "url": "{{springUrl}}/pending-actions/{{pendingActionId}}" }
+            },
+            {
+              "name": "Approve pending action (booking uses mock token)",
+              "request": {
+                "method": "POST",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }] },
+                "body": { "mode": "raw", "raw": "{\n  \"payment_token\": \"{{paymentToken}}\"\n}", "options": { "raw": { "language": "json" } } },
+                "url": "{{springUrl}}/pending-actions/{{pendingActionId}}/approve"
+              }
+            },
+            {
+              "name": "Reject pending action",
+              "request": { "method": "POST", "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }] }, "url": "{{springUrl}}/pending-actions/{{pendingActionId}}/reject" }
             }
           ]
         },
