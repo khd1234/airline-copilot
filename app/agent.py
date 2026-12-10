@@ -2,7 +2,7 @@ import json
 import logging
 
 from .llm import chat_completion, create_stream, with_system
-from .tools import TOOLS, ToolContext, run_tool
+from .tools import PROPOSAL_TOOLS, TOOLS, ToolContext, run_tool
 
 log = logging.getLogger("copilot.agent")
 
@@ -124,6 +124,15 @@ def stream_agent(messages: list[dict], token: str | None):
                 return
             ok = not (isinstance(result, dict) and "error" in result)
             yield {"type": "tool_result", "name": c["name"], "ok": ok}
+            if ok and c["name"] in PROPOSAL_TOOLS:
+                # Tell the UI to draw an approval card. These fields came from Spring.
+                yield {"type": "approval_required", "action": {
+                    "id": result["pending_action_id"],
+                    "type": result["type"],
+                    "summary": result["summary"],
+                    "quoted_amount_inr": result["quoted_amount_inr"],
+                    "expires_at": result["expires_at"],
+                }}
             convo.append({"role": "tool", "tool_call_id": c["id"], "content": json.dumps(result)})
 
     yield {"type": "error", "message": "Sorry, I couldn't complete that request."}

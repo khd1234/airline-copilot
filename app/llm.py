@@ -1,5 +1,7 @@
 import logging
 from datetime import date
+from typing import Any
+
 
 import openai
 from openai import OpenAI
@@ -42,13 +44,16 @@ def _should_fallback(e: Exception) -> bool:
 
 
 def _call(messages: list[dict], stream: bool = False, prefer: str | None = None, **kwargs):
-    last = None
+    last: Exception | None = None
     # Preferred provider first; sorted() is stable, so the others keep their order.
     ordered = sorted(_clients, key=lambda c: c[0] != prefer)
     for name, model, client in ordered:
         try:
-            result = client.chat.completions.create(
-                model=model, messages=messages, stream=stream, **kwargs
+            result = client.chat.completions.create(  # pyright: ignore[reportCallIssue]
+                model=model,
+                messages=messages, # pyright: ignore[reportArgumentType]
+                stream=stream,
+                **kwargs,
             )
             return result, name
         except Exception as e:
@@ -58,6 +63,8 @@ def _call(messages: list[dict], stream: bool = False, prefer: str | None = None,
                 raise
             log.warning("provider %s failed (%s); trying next", name, type(e).__name__)
             last = e
+    if last is None:
+        raise RuntimeError("No LLM providers are configured")
     raise last
 
 
