@@ -2,10 +2,12 @@
 
 import { useEffect, useRef, useState } from "react";
 import LoginForm from "@/components/LoginForm";
+import ApprovalCard from "@/components/ApprovalCard";
 import { AuthError, streamChat, type ChatMessage } from "@/lib/chat";
+import type { PendingAction } from "@/lib/pending";
 
 type ToolStatus = { name: string; state: "running" | "done" | "failed" };
-type UiMessage = ChatMessage & { tools?: ToolStatus[]; error?: string };
+type UiMessage = ChatMessage & { tools?: ToolStatus[]; approvals?: PendingAction[]; error?: string };
 
 const TOOL_LABELS: Record<string, string> = {
   search_flights: "Searching flights",
@@ -13,6 +15,8 @@ const TOOL_LABELS: Record<string, string> = {
   get_fare_rules: "Checking fare rules",
   list_airports: "Listing airports",
   list_my_bookings: "Listing your bookings",
+  propose_booking: "Preparing a booking proposal",
+  propose_cancel: "Preparing a cancellation proposal",
 };
 
 function finishTool(tools: ToolStatus[], name: string, ok: boolean): ToolStatus[] {
@@ -88,6 +92,8 @@ export default function Home() {
           endSession();
         } else if (event.type === "error") {
           updateLast((m) => ({ ...m, error: event.message }));
+        } else if (event.type === "approval_required") {
+          updateLast((m) => ({ ...m, approvals: [...(m.approvals ?? []), event.action] }));
         }
       });
     } catch (e) {
@@ -134,6 +140,16 @@ export default function Home() {
                 {m.content}
               </div>
             )}
+            {m.approvals?.map((a) => (
+              <ApprovalCard
+                key={a.id}
+                action={a}
+                onAuthExpired={endSession}
+                onResolved={(text) =>
+                  setMessages((prev) => [...prev, { role: "assistant", content: text }])
+                }
+              />
+            ))}
             {m.error && <div className="text-sm text-red-600">{m.error}</div>}
           </div>
         ))}

@@ -1,4 +1,5 @@
 export type ChatMessage = { role: "user" | "assistant"; content: string };
+import type { PendingAction } from "@/lib/pending";
 
 export type StreamEvent =
   | { type: "token"; text: string }
@@ -6,7 +7,8 @@ export type StreamEvent =
   | { type: "tool_result"; name: string; ok: boolean }
   | { type: "done"; provider: string }
   | { type: "auth_expired" }
-  | { type: "error"; message: string };
+  | { type: "error"; message: string }
+  | { type: "approval_required"; action: PendingAction };
 
 // Thrown when the server says we are not logged in (or the session expired).
 export class AuthError extends Error {}
