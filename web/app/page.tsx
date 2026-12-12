@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import LoginForm from "@/components/LoginForm";
 import ApprovalCard from "@/components/ApprovalCard";
 import { AuthError, streamChat, type ChatMessage } from "@/lib/chat";
@@ -111,6 +112,7 @@ export default function Home() {
     <main className="mx-auto flex h-screen w-full max-w-5xl flex-col p-4">
       <header className="mb-4 flex items-center justify-between">
         <h1 className="text-xl font-semibold">Airline Copilot</h1>
+        <Link href="/search" className="text-sm text-blue-600 hover:underline">Search flights</Link>
         <div className="text-sm text-gray-500">
           {user}{" "}
           <button onClick={logout} className="ml-2 text-blue-600 underline">Log out</button>
