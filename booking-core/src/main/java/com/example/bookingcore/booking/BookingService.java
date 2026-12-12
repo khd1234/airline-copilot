@@ -2,6 +2,7 @@ package com.example.bookingcore.booking;
 
 import java.security.SecureRandom;
 import java.time.LocalDateTime;
+import java.util.List;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -69,6 +70,13 @@ public class BookingService {
 
         bookings.save(booking);
         return BookingDto.from(booking);
+    }
+
+    @Transactional(readOnly = true)
+    public List<BookingDto> listMine(Long userId) {
+        return bookings.findByUserIdOrderByIdDesc(userId).stream()
+                .map(BookingDto::from)
+                .toList();
     }
 
     private String generatePnr() {

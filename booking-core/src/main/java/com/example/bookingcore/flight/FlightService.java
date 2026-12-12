@@ -2,7 +2,6 @@ package com.example.bookingcore.flight;
 
 import java.time.LocalDate;
 import java.util.List;
-import java.util.Optional;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -41,7 +40,10 @@ public class FlightService {
                 .toList();
     }
 
-    public Optional<Flight> findByFlightId(String flightId) {
-        return flights.findByFlightId(flightId);
+    @Transactional(readOnly = true)
+    public FlightDto getByFlightId(String flightId) {
+        return flights.findByFlightId(flightId)
+                .map(FlightDto::from)
+                .orElseThrow(() -> new NotFoundException("Flight not found"));
     }
 }

@@ -38,6 +38,11 @@ public class BookingController {
         return service.getByPnr(pnr, userId(jwt));
     }
 
+    @GetMapping("/bookings")
+    public List<BookingDto> mine(@AuthenticationPrincipal Jwt jwt) {
+        return service.listMine(userId(jwt));
+    }
+
     @PostMapping("/bookings")
     public ResponseEntity<BookingDto> create(@Valid @RequestBody CreateBookingRequest request,
                                              @AuthenticationPrincipal Jwt jwt) {
