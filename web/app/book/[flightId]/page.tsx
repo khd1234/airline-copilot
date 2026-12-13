@@ -1,7 +1,7 @@
 "use client";
 
 import { useParams, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import AuthGate, { useSession } from "@/components/AuthGate";
 import { AuthError } from "@/lib/chat";
 import { ApiError, createBooking, getFlight, type Flight } from "@/lib/api";
@@ -20,6 +20,7 @@ function BookView() {
   const [contact, setContact] = useState(email);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const idempotencyKey = useRef<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -56,11 +57,13 @@ function BookView() {
     setBusy(true);
     setError(null);
     try {
+      const key = idempotencyKey.current ?? crypto.randomUUID();
+      idempotencyKey.current = key;
       const booking = await createBooking({
         flight_id: flight.flight_id,
         contact_email: contact,
         passengers: cleaned.map((full_name) => ({ full_name })),
-      });
+      }, key);
       router.push(`/booking/${booking.pnr}`);   // stay "busy" until the page changes
     } catch (err) {
       if (err instanceof AuthError) return expire();

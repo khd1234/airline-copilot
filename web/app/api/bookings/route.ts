@@ -20,9 +20,11 @@ export async function POST(req: Request) {
   }
 
   // Rebuild the body: only the fields we expect go to Spring.
+  const idempotencyKey = req.headers.get("Idempotency-Key")?.trim();
   return springFetch("/bookings", {
     method: "POST",
     auth: true,
+    headers: idempotencyKey ? { "Idempotency-Key": idempotencyKey } : undefined,
     body: { flight_id: b.flight_id, contact_email: b.contact_email, passengers },
   });
 }

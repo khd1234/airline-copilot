@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.example.bookingcore.common.PaymentDeclinedException;
@@ -45,8 +46,10 @@ public class BookingController {
 
     @PostMapping("/bookings")
     public ResponseEntity<BookingDto> create(@Valid @RequestBody CreateBookingRequest request,
+                                             @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
                                              @AuthenticationPrincipal Jwt jwt) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(service.create(request, userId(jwt)));
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(service.create(request, userId(jwt), idempotencyKey));
     }
 
     @PostMapping("/bookings/{pnr}/pay")

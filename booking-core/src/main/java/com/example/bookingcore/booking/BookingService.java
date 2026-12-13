@@ -40,8 +40,25 @@ public class BookingService {
 
     @Transactional
     public BookingDto create(CreateBookingRequest request, Long userId) {
-        User user = users.findById(userId)
+        return create(request, userId, null);
+    }
+
+    @Transactional
+    public BookingDto create(CreateBookingRequest request, Long userId, String idempotencyKey) {
+        String key = idempotencyKey == null || idempotencyKey.isBlank()
+                ? null
+                : idempotencyKey.trim();
+        if (key != null && key.length() > 128) {
+            throw new BadRequestException("Idempotency-Key must be at most 128 characters");
+        }
+
+        User user = (key == null ? users.findById(userId) : users.findByIdForUpdate(userId))
                 .orElseThrow(() -> new NotFoundException("User not found"));
+
+        if (key != null) {
+            var existing = bookings.findByUserIdAndIdempotencyKey(userId, key);
+            if (existing.isPresent()) return BookingDto.from(existing.get());
+        }
 
         Flight flight = flights.findByFlightId(request.flightId())
                 .orElseThrow(() -> new NotFoundException("Flight not found"));
@@ -65,7 +82,8 @@ public class BookingService {
                 flight,
                 user,
                 flight.getPriceInr() * count,
-                0);
+                0,
+                key);
         request.passengers().forEach(p -> booking.addPassenger(p.fullName().trim()));
 
         bookings.save(booking);

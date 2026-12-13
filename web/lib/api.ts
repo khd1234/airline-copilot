@@ -57,8 +57,12 @@ export const searchFlights = (origin: string, destination: string, date: string)
 
 export const getFlight = (id: string) => request<Flight>(`/api/flights/${id}`);
 
-export const createBooking = (body: NewBooking) =>
-  request<Booking>("/api/bookings", { method: "POST", body: JSON.stringify(body) });
+export const createBooking = (body: NewBooking, idempotencyKey: string) =>
+  request<Booking>("/api/bookings", {
+    method: "POST",
+    headers: { "Idempotency-Key": idempotencyKey },
+    body: JSON.stringify(body),
+  });
 
 export const getBooking = (pnr: string) => request<Booking>(`/api/bookings/${pnr}`);
 

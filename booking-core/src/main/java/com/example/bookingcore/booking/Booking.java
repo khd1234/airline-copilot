@@ -21,9 +21,11 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 
 @Entity
-@Table(name = "bookings")
+@Table(name = "bookings", uniqueConstraints =
+        @UniqueConstraint(name = "uk_booking_user_idempotency", columnNames = {"user_id", "idempotency_key"}))
 public class Booking {
 
     @Id
@@ -50,6 +52,9 @@ public class Booking {
     @JoinColumn(name = "user_id")
     private User user;
 
+    @Column(name = "idempotency_key", length = 128)
+    private String idempotencyKey;
+
     private int totalPriceInr;
     private int totalPaidInr;
     private LocalDateTime createdAt;
@@ -64,6 +69,11 @@ public class Booking {
 
     public Booking(String pnr, BookingStatus status, String contactEmail, Flight flight,
                    User user, int totalPriceInr, int totalPaidInr) {
+        this(pnr, status, contactEmail, flight, user, totalPriceInr, totalPaidInr, null);
+    }
+
+    public Booking(String pnr, BookingStatus status, String contactEmail, Flight flight,
+                   User user, int totalPriceInr, int totalPaidInr, String idempotencyKey) {
         this.pnr = pnr;
         this.status = status;
         this.contactEmail = contactEmail;
@@ -71,6 +81,7 @@ public class Booking {
         this.user = user;
         this.totalPriceInr = totalPriceInr;
         this.totalPaidInr = totalPaidInr;
+        this.idempotencyKey = idempotencyKey;
         this.createdAt = LocalDateTime.now();
     }
 

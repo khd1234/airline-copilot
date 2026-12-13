@@ -2,11 +2,11 @@ import { getToken } from "@/lib/session";
 
 const SPRING_URL = process.env.SPRING_URL ?? "http://localhost:8080";
 
-type Options = { method?: "GET" | "POST"; body?: unknown; auth?: boolean };
+type Options = { method?: "GET" | "POST"; body?: unknown; auth?: boolean; headers?: Record<string, string> };
 
 /** Call Spring and pass its status and JSON straight back to the browser. */
 export async function springFetch(path: string, opts: Options = {}) {
-  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  const headers: Record<string, string> = { "Content-Type": "application/json", ...opts.headers };
 
   if (opts.auth) {
     const token = await getToken();

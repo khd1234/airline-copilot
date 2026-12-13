@@ -26,6 +26,9 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
     @EntityGraph(attributePaths = {"flight", "passengers"})
     List<Booking> findByUserIdOrderByIdDesc(Long userId);
 
+    @EntityGraph(attributePaths = {"flight", "passengers"})
+    Optional<Booking> findByUserIdAndIdempotencyKey(Long userId, String idempotencyKey);
+
      // For changing a booking: locks the row (SELECT ... FOR UPDATE) until the transaction
     // ends, so two requests can't change the same booking at the same time.
     @Lock(LockModeType.PESSIMISTIC_WRITE)
