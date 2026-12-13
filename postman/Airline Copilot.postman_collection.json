@@ -74,6 +74,15 @@
           ]
         },
         {
+          "name": "API documentation",
+          "item": [
+            {
+              "name": "Spring OpenAPI specification",
+              "request": { "method": "GET", "url": "{{springUrl}}/v3/api-docs" }
+            }
+          ]
+        },
+        {
           "name": "Pending actions (login required)",
           "item": [
             {
@@ -137,11 +146,20 @@
               "name": "Create booking",
               "request": {
                 "method": "POST",
-                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "header": [
+                  { "key": "Content-Type", "value": "application/json" },
+                  { "key": "Idempotency-Key", "value": "{{bookingIdempotencyKey}}" }
+                ],
                 "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }] },
                 "body": { "mode": "raw", "raw": "{\n  \"flight_id\": \"{{flightId}}\",\n  \"passengers\": [\n    { \"full_name\": \"{{fullName}}\" }\n  ],\n  \"contact_email\": \"{{email}}\"\n}", "options": { "raw": { "language": "json" } } },
                 "url": "{{springUrl}}/bookings"
-              }
+              },
+              "event": [{ "listen": "prerequest", "script": { "type": "text/javascript", "exec": ["if (!pm.environment.get('bookingIdempotencyKey')) {", "  pm.environment.set('bookingIdempotencyKey', pm.variables.replaceIn('{{$guid}}'));", "}"] } }],
+              "description": "The key is reused on retries, so repeated sends return the same booking. Clear bookingIdempotencyKey in the selected local environment before creating a different booking."
+            },
+            {
+              "name": "List my bookings",
+              "request": { "method": "GET", "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }] }, "url": "{{springUrl}}/bookings" }
             },
             {
               "name": "Get booking by PNR",

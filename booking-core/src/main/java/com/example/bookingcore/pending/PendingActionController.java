@@ -20,9 +20,13 @@ import com.example.bookingcore.booking.CreateBookingRequest;
 import com.example.bookingcore.common.ConflictException;
 import com.example.bookingcore.common.PaymentDeclinedException;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 
 @RestController
+@Tag(name = "Pending actions", description = "Manage pending actions for bookings")
 @RequestMapping("/pending-actions")
 public class PendingActionController {
 
@@ -33,6 +37,11 @@ public class PendingActionController {
     }
 
     @PostMapping("/book")
+    @Operation(summary = "Propose a booking",
+            description = "Creates a proposal only; it does not reserve seats. Approve it to recheck the price, create the booking, and attempt payment.")
+    @ApiResponse(responseCode = "201", description = "Proposal created, or existing proposal returned for a repeated idempotency key")
+    @ApiResponse(responseCode = "400", description = "Invalid booking details or flight has departed")
+    @ApiResponse(responseCode = "404", description = "Flight not found")
     public ResponseEntity<PendingActionDto> proposeBook(
             @Valid @RequestBody CreateBookingRequest request,
             @RequestHeader(value = "Idempotency-Key", required = false) String key,
@@ -43,6 +52,12 @@ public class PendingActionController {
     }
 
     @PostMapping("/cancel")
+    @Operation(summary = "Propose a cancellation",
+            description = "Creates a cancellation proposal without changing the booking. Approve it to recheck the refund and cancel if it is unchanged.")
+    @ApiResponse(responseCode = "201", description = "Proposal created, or existing proposal returned for a repeated idempotency key")
+    @ApiResponse(responseCode = "400", description = "Flight has already departed")
+    @ApiResponse(responseCode = "404", description = "Booking not found for this user")
+    @ApiResponse(responseCode = "409", description = "Booking cannot be cancelled")
     public ResponseEntity<PendingActionDto> proposeCancel(
             @Valid @RequestBody ProposeCancelRequest request,
             @RequestHeader(value = "Idempotency-Key", required = false) String key,
@@ -53,17 +68,26 @@ public class PendingActionController {
     }
 
     @GetMapping
+    @Operation(summary = "List my pending actions", description = "Lists this user's pending actions; optionally filter by status.")
     public List<PendingActionDto> list(@RequestParam(required = false) PendingActionStatus status,
                                        @AuthenticationPrincipal Jwt jwt) {
         return service.list(userId(jwt), status);
     }
 
     @GetMapping("/{id}")
+    @Operation(summary = "Get a pending action", description = "Returns an action owned by the authenticated user.")
+    @ApiResponse(responseCode = "404", description = "Pending action not found for this user")
     public PendingActionDto get(@PathVariable UUID id, @AuthenticationPrincipal Jwt jwt) {
         return service.get(id, userId(jwt));
     }
 
     @PostMapping("/{id}/approve")
+    @Operation(summary = "Approve a pending action",
+            description = "Executes a booking or cancellation. Booking approval requires payment_token; prices and refunds are rechecked before execution.")
+    @ApiResponse(responseCode = "400", description = "Booking approval is missing payment_token")
+    @ApiResponse(responseCode = "402", description = "Booking payment declined; the failed attempt is recorded")
+    @ApiResponse(responseCode = "404", description = "Pending action or related booking not found")
+    @ApiResponse(responseCode = "409", description = "Action is no longer pending, expired, or its quoted amount changed")
     public PendingActionDto approve(@PathVariable UUID id,
                                     @RequestBody(required = false) ApproveRequest request,
                                     @AuthenticationPrincipal Jwt jwt) {
@@ -80,6 +104,9 @@ public class PendingActionController {
     }
 
     @PostMapping("/{id}/reject")
+    @Operation(summary = "Reject a pending action", description = "Rejects an action that is still pending; no booking or cancellation is performed.")
+    @ApiResponse(responseCode = "404", description = "Pending action not found for this user")
+    @ApiResponse(responseCode = "409", description = "Action is no longer pending")
     public PendingActionDto reject(@PathVariable UUID id, @AuthenticationPrincipal Jwt jwt) {
         return service.reject(id, userId(jwt));
     }
