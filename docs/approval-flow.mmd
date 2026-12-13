@@ -1,0 +1,16 @@
+sequenceDiagram
+    actor User
+    participant Web as Next.js
+    participant Agent as FastAPI agent
+    participant Core as Spring booking-core
+    User->>Web: "Book the 6E flight for Ravi Kumar"
+    Web->>Agent: chat (SSE) + JWT
+    Agent->>Core: POST /pending-actions/book (X-Source: agent)
+    Core-->>Agent: PENDING action + summary written by Spring
+    Agent-->>Web: approval_required event
+    Web-->>User: Approval card (Approve / Reject)
+    User->>Web: Approve (test card token)
+    Web->>Core: POST /pending-actions/{id}/approve
+    Core->>Core: lock row, re-check price, book, charge, audit
+    Core-->>Web: APPROVED + PNR
+    Web-->>User: "Booking confirmed. Your PNR is ..."

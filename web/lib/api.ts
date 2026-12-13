@@ -1,16 +1,9 @@
 import { AuthError } from "@/lib/chat";
+import type { components } from "@/lib/api-types";
 
-export type Flight = {
-  flight_id: string;
-  flight_no: string;
-  origin: string;
-  destination: string;
-  departure: string;   // "2026-12-12T10:30:00", no timezone
-  arrival: string;
-  fare_type: string;
-  price_inr: number;
-  seats_left: number;
-};
+// FlightDto is a Java record, so Spring serializes every field. openapi-typescript
+// currently marks its fields optional because the OpenAPI schema doesn't mark them required.
+export type Flight = Required<components["schemas"]["FlightDto"]>;
 
 export type Booking = {
   pnr: string;

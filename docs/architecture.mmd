@@ -1,0 +1,7 @@
+flowchart LR
+    U["Browser"] -->|"pages + /api/*"| N["Next.js<br/>UI + BFF route handlers"]
+    N -->|"Bearer JWT from httpOnly cookie"| S["Spring Boot<br/>booking-core<br/>(system of record)"]
+    N -->|"SSE chat + Bearer JWT"| A["FastAPI<br/>AI agent"]
+    A -->|"tools: search, lookup, PROPOSE"| S
+    A -->|"OpenAI-compatible API"| L["LLM<br/>Groq, fallback Gemini"]
+    S --> P[("Postgres 16<br/>+ pgvector")]
