@@ -36,3 +36,10 @@ export function addDays(d: Date, n: number) {
   x.setDate(x.getDate() + n);
   return x;
 }
+
+// "Now" as local text, same shape as Spring's LocalDateTime ("2026-12-13T09:30"), for comparing.
+export function nowLocal() {
+  const d = new Date();
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${toYmd(d)}T${p(d.getHours())}:${p(d.getMinutes())}`;
+}

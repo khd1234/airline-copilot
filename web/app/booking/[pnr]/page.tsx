@@ -3,10 +3,12 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
+import CancelPanel from "@/components/CancelPanel";
 import AuthGate, { useSession } from "@/components/AuthGate";
 import { AuthError } from "@/lib/chat";
-import { ApiError, getBooking, payBooking, type Booking } from "@/lib/api";
+import { ApiError, getBooking, payBooking, type Booking, type Cancellation } from "@/lib/api";
 import { dateOf, duration, inr, timeOf } from "@/lib/format";
+
 
 const BADGE: Record<Booking["status"], string> = {
   PENDING_PAYMENT: "bg-amber-100 text-amber-800",
@@ -23,6 +25,7 @@ function BookingView() {
   const [card, setCard] = useState("tok_success");
   const [paying, setPaying] = useState(false);
   const [payError, setPayError] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -53,6 +56,11 @@ function BookingView() {
     } finally {
       setPaying(false);
     }
+  }
+
+  async function afterCancel(result: Cancellation) {
+    setNote(`Booking cancelled. Refund: ${inr(result.refund_inr)}. ${result.explanation}`);
+    setBooking(await getBooking(pnr));   // reload so the status badge and totals are fresh
   }
 
   if (loadError) return <p className="text-red-600">{loadError}</p>;
@@ -126,6 +134,12 @@ function BookingView() {
           </div>
           {payError && <p className="mt-2 text-sm text-red-600">{payError} You can try again.</p>}
         </div>
+      )}
+
+      {note && <div className="mt-4 rounded-lg bg-gray-100 p-3 text-sm text-gray-900">{note}</div>}
+
+      {booking.status !== "CANCELLED" && (
+        <CancelPanel pnr={booking.pnr} onCancelled={afterCancel} onAuthExpired={expire} />
       )}
 
       <div className="mt-6 text-sm">

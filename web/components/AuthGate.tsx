@@ -39,6 +39,7 @@ export default function AuthGate({ children }: { children: ReactNode }) {
           <nav className="flex gap-4 text-sm font-medium">
             <Link href="/" className="text-blue-600 hover:underline">Copilot</Link>
             <Link href="/search" className="text-blue-600 hover:underline">Search flights</Link>
+            <Link href="/trips" className="text-blue-600 hover:underline">My trips</Link>
           </nav>
           <div className="text-sm text-gray-500">
             {user}{" "}

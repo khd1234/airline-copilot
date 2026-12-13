@@ -35,6 +35,14 @@ export type NewBooking = {
   passengers: { full_name: string }[];
 };
 
+export type Cancellation = {
+  pnr: string;
+  status: string;
+  refund_inr: number;
+  cancellation_fee_inr: number;
+  explanation: string;
+};
+
 export class ApiError extends Error {
   constructor(public status: number, message: string) {
     super(message);
@@ -73,3 +81,9 @@ export const payBooking = (pnr: string, payment_token: string) =>
     method: "POST",
     body: JSON.stringify({ payment_token }),
   });
+
+export const getCancellationQuote = (pnr: string) =>
+  request<Cancellation>(`/api/bookings/${pnr}/cancellation-quote`);
+
+export const cancelBooking = (pnr: string) =>
+  request<Cancellation>(`/api/bookings/${pnr}/cancel`, { method: "POST", body: "{}" });
