@@ -1,15 +1,17 @@
+import { Badge } from "@/components/ui";
 import type { Booking } from "@/lib/api";
 
-const STYLES: Record<Booking["status"], string> = {
-  PENDING_PAYMENT: "bg-amber-100 text-amber-800",
-  CONFIRMED: "bg-green-100 text-green-800",
-  CANCELLED: "bg-gray-200 text-gray-700",
+const CONFIG: Record<Booking["status"], { label: string; tone: "warning" | "success" | "neutral" }> = {
+  PENDING_PAYMENT: { label: "Awaiting payment", tone: "warning" },
+  CONFIRMED: { label: "Confirmed", tone: "success" },
+  CANCELLED: { label: "Cancelled", tone: "neutral" },
 };
 
 export default function StatusBadge({ status }: { status: Booking["status"] }) {
+  const { label, tone } = CONFIG[status];
   return (
-    <span className={`rounded px-2 py-0.5 text-xs font-medium ${STYLES[status]}`}>
-      {status.replace("_", " ")}
-    </span>
+    <Badge tone={tone} dot>
+      {label}
+    </Badge>
   );
 }

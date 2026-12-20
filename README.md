@@ -133,7 +133,6 @@ Log in as Ravi. The "test card" options in the app always succeed (`tok_success`
 This is a learning and portfolio project, not production software. Known gaps, deliberately left out of scope for now:
 
 - **Money is a whole-rupee `int`**, and cancellation fees are per booking. A real system uses exact decimals with a currency and per-passenger fees.
-- **Unpaid bookings hold their seats forever.** A scheduled job that expires them is not built yet.
 - **Demo credentials are seeded** (`Passw0rd!`). They must be removed before any real deployment.
 - **No rate limiting** on login or on the agent endpoints.
 - **The JWT secret has a dev default.** Production must provide it through the `JWT_SECRET` environment variable, and cookies must be marked `Secure` behind HTTPS.

@@ -1,6 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import { CheckCircleIcon, ShieldCheckIcon } from "@/components/icons";
+import { Alert, Badge, Button, Field, Select } from "@/components/ui";
+import { inr } from "@/lib/format";
 import type { PendingAction } from "@/lib/pending";
 
 type Props = {
@@ -54,54 +57,74 @@ export default function ApprovalCard({ action, onAuthExpired, onResolved }: Prop
   }
 
   const finished = phase === "approved" || phase === "rejected" || phase === "failed";
+  const working = phase === "working";
 
   return (
-    <div className="my-2 max-w-[85%] rounded-lg border border-amber-300 bg-amber-50 p-3 text-left text-sm text-gray-900">
-      <div className="mb-1 font-semibold">
-        {isBook ? "Approve this booking?" : "Approve this cancellation?"}
+    <div className="animate-rise my-1 w-full max-w-md overflow-hidden rounded-2xl border border-accent/30 bg-surface text-left shadow-card">
+      <div className="flex items-center gap-2 border-b border-accent/20 bg-accent-soft px-4 py-2.5">
+        <ShieldCheckIcon className="h-4 w-4 text-accent-text" />
+        <span className="text-[11px] font-semibold uppercase tracking-wider text-accent-text">
+          Approval required
+        </span>
+        <span className="ml-auto">
+          {phase === "approved" && <Badge tone="success" dot>Approved</Badge>}
+          {phase === "rejected" && <Badge tone="neutral" dot>Rejected</Badge>}
+          {phase === "failed" && <Badge tone="danger" dot>Closed</Badge>}
+        </span>
       </div>
-      <p className="mb-2">{action.summary}</p>
 
-      {isBook && !finished && (
-        <label className="mb-2 block text-xs text-gray-600">
-          Pay with (test cards){" "}
-          <select
-            value={card}
-            onChange={(e) => setCard(e.target.value)}
-            disabled={phase === "working"}
-            className="ml-1 rounded border border-gray-300 bg-white px-1 py-0.5"
-          >
-            <option value="tok_success">Test card (succeeds)</option>
-            <option value="tok_fail">Test card (declined)</option>
-          </select>
-        </label>
-      )}
-
-      {!finished && (
-        <div className="flex gap-2">
-          <button
-            onClick={() => call("approve")}
-            disabled={phase === "working"}
-            className="rounded bg-green-600 px-3 py-1 text-white disabled:opacity-50"
-          >
-            {phase === "working" ? "Working..." : "Approve"}
-          </button>
-          <button
-            onClick={() => call("reject")}
-            disabled={phase === "working"}
-            className="rounded border border-gray-400 px-3 py-1 disabled:opacity-50"
-          >
-            Reject
-          </button>
+      <div className="space-y-3.5 p-4">
+        <div>
+          <h4 className="text-[15px] font-semibold tracking-tight">
+            {isBook ? "Book this flight?" : "Cancel this booking?"}
+          </h4>
+          <p className="mt-1 text-sm leading-relaxed text-muted">{action.summary}</p>
         </div>
-      )}
 
-      {phase === "approved" && <div className="text-green-700">Approved</div>}
-      {phase === "rejected" && <div className="text-gray-600">Rejected</div>}
-      {phase === "failed" && (
-        <div className="text-gray-600">This proposal is closed. Ask me to prepare a new one.</div>
-      )}
-      {error && <div className="mt-1 text-red-600">{error}</div>}
+        <div className="flex items-baseline justify-between rounded-xl bg-surface-2 px-3.5 py-2.5">
+          <span className="text-xs font-medium text-muted">{isBook ? "Total to pay" : "Refund"}</span>
+          <span className="text-lg font-semibold tabular-nums tracking-tight">
+            {inr(action.quoted_amount_inr)}
+          </span>
+        </div>
+
+        {isBook && !finished && (
+          <Field label="Payment method (test cards)">
+            <Select value={card} onChange={(e) => setCard(e.target.value)} disabled={working}>
+              <option value="tok_success">Test card (succeeds)</option>
+              <option value="tok_fail">Test card (declined)</option>
+            </Select>
+          </Field>
+        )}
+
+        {!finished && (
+          <>
+            <div className="flex gap-2">
+              <Button onClick={() => call("approve")} loading={working} className="flex-1">
+                {working ? "Working..." : "Approve"}
+              </Button>
+              <Button variant="secondary" onClick={() => call("reject")} disabled={working}>
+                Reject
+              </Button>
+            </div>
+            <p className="text-xs leading-relaxed text-subtle">
+              The assistant can&apos;t do this on its own. Nothing happens until you approve.
+            </p>
+          </>
+        )}
+
+        {phase === "approved" && (
+          <Alert tone="success">
+            <span className="inline-flex items-center gap-1.5">
+              <CheckCircleIcon className="h-4 w-4" /> Done. Check the confirmation below.
+            </span>
+          </Alert>
+        )}
+        {phase === "failed" && (
+          <p className="text-xs text-muted">This proposal is closed. Ask me to prepare a new one.</p>
+        )}
+        {error && <Alert tone="danger">{error}</Alert>}
+      </div>
     </div>
   );
 }

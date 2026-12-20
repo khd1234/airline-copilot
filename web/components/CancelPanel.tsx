@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Alert, Button } from "@/components/ui";
 import { AuthError } from "@/lib/chat";
 import { cancelBooking, getCancellationQuote, type Cancellation } from "@/lib/api";
 import { inr } from "@/lib/format";
@@ -43,44 +44,48 @@ export default function CancelPanel({ pnr, onCancelled, onAuthExpired }: Props) 
 
   if (phase === "idle" || phase === "loading") {
     return (
-      <div className="mt-4">
-        <button
+      <div>
+        <Button
+          variant="danger-outline"
           onClick={askQuote}
-          disabled={phase === "loading"}
-          className="rounded border border-red-300 px-3 py-2 text-sm text-red-700 disabled:opacity-50"
+          loading={phase === "loading"}
+          className="w-full"
         >
           {phase === "loading" ? "Checking refund..." : "Cancel booking"}
-        </button>
-        {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
+        </Button>
+        {error && <Alert tone="danger" className="mt-3">{error}</Alert>}
       </div>
     );
   }
 
+  const fee = quote?.cancellation_fee_inr ?? 0;
+  const refund = quote?.refund_inr ?? 0;
+
   return (
-    <div className="mt-4 rounded-lg border border-red-300 bg-red-50 p-4 text-gray-900">
-      <div className="mb-1 font-semibold">Cancel this booking?</div>
-      <p className="mb-2 text-sm">{quote?.explanation}</p>
-      <div className="mb-3 text-sm">
-        Refund <strong>{inr(quote?.refund_inr ?? 0)}</strong>
-        {(quote?.cancellation_fee_inr ?? 0) > 0 && <> · Fee {inr(quote!.cancellation_fee_inr)}</>}
-      </div>
-      <div className="flex gap-2">
-        <button
-          onClick={confirm}
-          disabled={phase === "cancelling"}
-          className="rounded bg-red-600 px-3 py-2 text-sm text-white disabled:opacity-50"
-        >
+    <div className="animate-rise rounded-2xl border border-danger-line bg-danger-soft p-4">
+      <div className="text-sm font-semibold text-danger">Cancel this booking?</div>
+      <p className="mt-1 text-sm leading-relaxed text-fg/80">{quote?.explanation}</p>
+
+      <dl className="mt-3 space-y-1.5 rounded-xl bg-surface px-3.5 py-3 text-sm">
+        <div className="flex justify-between">
+          <dt className="text-muted">Cancellation fee</dt>
+          <dd className="tabular-nums">{inr(fee)}</dd>
+        </div>
+        <div className="flex justify-between border-t border-line pt-1.5 font-semibold">
+          <dt>Refund</dt>
+          <dd className="tabular-nums">{inr(refund)}</dd>
+        </div>
+      </dl>
+
+      <div className="mt-3 flex gap-2">
+        <Button variant="danger" onClick={confirm} loading={phase === "cancelling"} className="flex-1">
           {phase === "cancelling" ? "Cancelling..." : "Yes, cancel"}
-        </button>
-        <button
-          onClick={() => setPhase("idle")}
-          disabled={phase === "cancelling"}
-          className="rounded border border-gray-400 px-3 py-2 text-sm disabled:opacity-50"
-        >
+        </Button>
+        <Button variant="secondary" onClick={() => setPhase("idle")} disabled={phase === "cancelling"}>
           Keep booking
-        </button>
+        </Button>
       </div>
-      {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
+      {error && <Alert tone="danger" className="mt-3">{error}</Alert>}
     </div>
   );
 }

@@ -7,16 +7,39 @@ export const AIRPORTS: Record<string, string> = {
   CCU: "Kolkata",
 };
 
+/** City name for an airport code, falling back to the code itself. */
+export const cityOf = (code: string) => AIRPORTS[code] ?? code;
+
 export const inr = (n: number) => `₹${n.toLocaleString("en-IN")}`;
 
 // LocalDateTime has no timezone, so show the text as stored. No Date conversion.
 export const timeOf = (iso: string) => iso.slice(11, 16);
 
-export function dateOf(iso: string) {
+function localDate(iso: string) {
   const [y, m, d] = iso.slice(0, 10).split("-").map(Number);
-  return new Date(y, m - 1, d).toLocaleDateString("en-IN", {
+  return new Date(y, m - 1, d);
+}
+
+export function dateOf(iso: string) {
+  return localDate(iso).toLocaleDateString("en-IN", {
     weekday: "short", day: "numeric", month: "short", year: "numeric",
   });
+}
+
+/** "Mon, 14 Dec": the compact form used in lists and headings. */
+export function dateShort(iso: string) {
+  return localDate(iso).toLocaleDateString("en-IN", {
+    weekday: "short", day: "numeric", month: "short",
+  });
+}
+
+/** Parts for a small calendar tile: { day: "14", month: "Dec" }. */
+export function dateTile(iso: string) {
+  const d = localDate(iso);
+  return {
+    day: String(d.getDate()),
+    month: d.toLocaleDateString("en-IN", { month: "short" }),
+  };
 }
 
 export function duration(dep: string, arr: string) {

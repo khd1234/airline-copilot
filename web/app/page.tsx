@@ -1,9 +1,19 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
-import LoginForm from "@/components/LoginForm";
 import ApprovalCard from "@/components/ApprovalCard";
+import AuthGate, { useSession } from "@/components/AuthGate";
+import RichText from "@/components/RichText";
+import {
+  AlertIcon,
+  ArrowUpIcon,
+  CheckIcon,
+  LogoMark,
+  SearchIcon,
+  ShieldCheckIcon,
+  TicketIcon,
+} from "@/components/icons";
+import { Spinner } from "@/components/ui";
 import { AuthError, streamChat, type ChatMessage } from "@/lib/chat";
 import type { PendingAction } from "@/lib/pending";
 
@@ -20,6 +30,13 @@ const TOOL_LABELS: Record<string, string> = {
   propose_cancel: "Preparing a cancellation proposal",
 };
 
+const SUGGESTIONS = [
+  { icon: SearchIcon, text: "Find flights from Delhi to Mumbai tomorrow" },
+  { icon: TicketIcon, text: "What is the status of booking ABC123?" },
+  { icon: ShieldCheckIcon, text: "What are the cancellation rules for a Saver fare?" },
+  { icon: AlertIcon, text: "Cancel booking ABC123" },
+];
+
 function finishTool(tools: ToolStatus[], name: string, ok: boolean): ToolStatus[] {
   const next = [...tools];
   const i = next.findIndex((t) => t.name === name && t.state === "running");
@@ -27,43 +44,57 @@ function finishTool(tools: ToolStatus[], name: string, ok: boolean): ToolStatus[
   return next;
 }
 
-export default function Home() {
-  // undefined = still checking, null = logged out, string = logged-in email
-  const [user, setUser] = useState<string | null | undefined>(undefined);
+function ToolChip({ tool }: { tool: ToolStatus }) {
+  return (
+    <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-2.5 py-1 text-xs text-muted">
+      {tool.state === "running" ? (
+        <Spinner className="h-3 w-3" />
+      ) : tool.state === "done" ? (
+        <CheckIcon className="h-3 w-3 text-success" />
+      ) : (
+        <AlertIcon className="h-3 w-3 text-danger" />
+      )}
+      {TOOL_LABELS[tool.name] ?? tool.name}
+    </span>
+  );
+}
+
+function TypingDots() {
+  return (
+    <span className="inline-flex items-center gap-1 py-1" aria-label="Assistant is typing">
+      {[0, 1, 2].map((i) => (
+        <span
+          key={i}
+          className="typing-dot h-1.5 w-1.5 rounded-full bg-subtle"
+          style={{ animationDelay: `${i * 0.16}s` }}
+        />
+      ))}
+    </span>
+  );
+}
+
+function ChatView() {
+  const { expire } = useSession();
   const [messages, setMessages] = useState<UiMessage[]>([]);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    fetch("/api/auth/me")
-      .then((r) => r.json())
-      .then((d) => setUser(d.loggedIn ? d.email : null))
-      .catch(() => setUser(null));
-  }, []);
-
-  useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+    bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [messages]);
 
   function updateLast(fn: (m: UiMessage) => UiMessage) {
     setMessages((prev) => prev.map((m, i) => (i === prev.length - 1 ? fn(m) : m)));
   }
 
-  // Never leave one user's conversation on screen for the next user.
+  // Ending the session unmounts this view, which also clears the conversation from the screen.
   function endSession() {
-    setMessages([]);
-    setInput("");
-    setUser(null);
+    expire();
   }
 
-  async function logout() {
-    await fetch("/api/auth/logout", { method: "POST" });
-    endSession();
-  }
-
-  async function send() {
-    const text = input.trim();
+  async function send(override?: string) {
+    const text = (override ?? input).trim();
     if (!text || busy) return;
     setInput("");
     setBusy(true);
@@ -105,70 +136,127 @@ export default function Home() {
     }
   }
 
-  if (user === undefined) return <main className="p-4 text-sm text-gray-500">Loading...</main>;
-  if (user === null) return <LoginForm onLoggedIn={(email) => { setMessages([]); setUser(email); }} />;
+  const lastIndex = messages.length - 1;
 
   return (
-    <main className="mx-auto flex h-screen w-full max-w-5xl flex-col p-4">
-      <header className="mb-4 flex items-center justify-between">
-        <h1 className="text-xl font-semibold">Airline Copilot</h1>
-        <Link href="/search" className="text-sm text-blue-600 hover:underline">Search flights</Link>
-        <div className="text-sm text-gray-500">
-          {user}{" "}
-          <button onClick={logout} className="ml-2 text-blue-600 underline">Log out</button>
-        </div>
-      </header>
-
-      <div className="min-h-0 w-full flex-1 space-y-3 overflow-y-auto">
-        {messages.length === 0 && (
-          <p className="text-sm text-gray-500">
-            Try: &ldquo;Find flights from Delhi to Mumbai tomorrow&rdquo; or &ldquo;Status of booking ABC123&rdquo;
-          </p>
-        )}
-        {messages.map((m, i) => (
-          <div key={i} className={m.role === "user" ? "text-right" : ""}>
-            {m.tools?.map((t, j) => (
-              <div key={j} className="mb-1 text-xs text-gray-500">
-                {t.state === "running" ? "…" : t.state === "done" ? "✓" : "!"}{" "}
-                {TOOL_LABELS[t.name] ?? t.name}
-              </div>
-            ))}
-            {m.content && (
-              <div
-                className={`inline-block max-w-[85%] whitespace-pre-wrap rounded-lg px-3 py-2 text-left ${
-                  m.role === "user" ? "bg-blue-600 text-white" : "bg-gray-100 text-gray-900"
-                }`}
-              >
-                {m.content}
-              </div>
-            )}
-            {m.approvals?.map((a) => (
-              <ApprovalCard
-                key={a.id}
-                action={a}
-                onAuthExpired={endSession}
-                onResolved={(text) =>
-                  setMessages((prev) => [...prev, { role: "assistant", content: text }])
-                }
-              />
-            ))}
-            {m.error && <div className="text-sm text-red-600">{m.error}</div>}
+    <>
+      <div className="min-h-0 flex-1 overflow-y-auto py-6" aria-live="polite">
+        {messages.length === 0 ? (
+          <div className="flex min-h-full flex-col items-center justify-center pb-6 text-center">
+            <LogoMark className="h-12 w-12" />
+            <h1 className="mt-5 text-2xl font-semibold tracking-tight">How can I help with your trip?</h1>
+            <p className="mt-2 max-w-md text-sm leading-relaxed text-muted">
+              I can search flights, look up bookings and explain fare rules. When something costs or
+              refunds money, I prepare it and you approve it.
+            </p>
+            <div className="mt-8 grid w-full max-w-xl gap-2.5 sm:grid-cols-2">
+              {SUGGESTIONS.map(({ icon: Icon, text }) => (
+                <button
+                  key={text}
+                  onClick={() => send(text)}
+                  disabled={busy}
+                  className="flex items-start gap-3 rounded-xl border border-line bg-surface p-3.5 text-left text-sm shadow-card transition-colors hover:border-accent/40 hover:bg-accent-soft/50 disabled:opacity-50"
+                >
+                  <Icon className="mt-0.5 h-4 w-4 shrink-0 text-accent-text" />
+                  <span>{text}</span>
+                </button>
+              ))}
+            </div>
           </div>
-        ))}
+        ) : (
+          <div className="space-y-6">
+            {messages.map((m, i) => {
+              const isUser = m.role === "user";
+              const streaming = busy && i === lastIndex && !isUser;
+              return (
+                <div key={i} className={`flex gap-3 ${isUser ? "justify-end" : ""}`}>
+                  {!isUser && <LogoMark className="mt-0.5 h-7 w-7" />}
+                  <div className={`min-w-0 ${isUser ? "max-w-[85%]" : "w-full max-w-[calc(100%-2.5rem)]"}`}>
+                    {!isUser && m.tools && m.tools.length > 0 && (
+                      <div className="mb-2 flex flex-wrap gap-1.5">
+                        {m.tools.map((t, j) => (
+                          <ToolChip key={j} tool={t} />
+                        ))}
+                      </div>
+                    )}
+
+                    {isUser ? (
+                      <div className="whitespace-pre-wrap rounded-2xl rounded-br-md bg-accent px-4 py-2.5 text-sm leading-relaxed text-white shadow-sm">
+                        {m.content}
+                      </div>
+                    ) : m.content ? (
+                      <div className="inline-block max-w-full rounded-2xl rounded-tl-md border border-line bg-surface px-4 py-2.5 text-sm leading-relaxed shadow-card">
+                        <RichText text={m.content} />
+                      </div>
+                    ) : streaming && !m.approvals?.length && !m.error ? (
+                      <div className="inline-block rounded-2xl rounded-tl-md border border-line bg-surface px-4 py-2.5 shadow-card">
+                        <TypingDots />
+                      </div>
+                    ) : null}
+
+                    {m.approvals?.map((a) => (
+                      <div key={a.id} className="mt-3">
+                        <ApprovalCard
+                          action={a}
+                          onAuthExpired={endSession}
+                          onResolved={(text) =>
+                            setMessages((prev) => [...prev, { role: "assistant", content: text }])
+                          }
+                        />
+                      </div>
+                    ))}
+
+                    {m.error && (
+                      <div className="mt-2 inline-flex items-center gap-2 rounded-xl border border-danger-line bg-danger-soft px-3 py-2 text-sm text-danger">
+                        <AlertIcon className="h-4 w-4 shrink-0" />
+                        {m.error}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
         <div ref={bottomRef} />
       </div>
 
-      <form onSubmit={(e) => { e.preventDefault(); send(); }} className="mt-4 mb-4 flex gap-2">
-        <input
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          placeholder="Ask about flights, bookings, fare rules..."
-          className="flex-1 rounded border border-gray-600 bg-gray-800 px-3 py-2 text-base text-white placeholder:text-gray-300"
-        />
-        <button disabled={busy} className="rounded bg-blue-600 px-4 py-2 text-white disabled:opacity-50">
-          Send
-        </button>
-      </form>
-    </main>
+      <div className="pb-4 pt-2 sm:pb-5">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            send();
+          }}
+          className="flex items-center gap-2 rounded-2xl border border-line-strong bg-surface p-1.5 pl-4 shadow-card transition-colors focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/25"
+        >
+          <input
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            placeholder="Ask about flights, bookings or fare rules..."
+            aria-label="Message"
+            className="h-10 min-w-0 flex-1 bg-transparent text-sm text-fg placeholder:text-subtle focus:outline-none"
+          />
+          <button
+            type="submit"
+            disabled={busy || !input.trim()}
+            aria-label="Send message"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accent text-white transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            {busy ? <Spinner className="h-4 w-4" /> : <ArrowUpIcon className="h-[18px] w-[18px]" />}
+          </button>
+        </form>
+        <p className="mt-2 text-center text-[11px] text-subtle">
+          AI can make mistakes. Check every approval card before you confirm.
+        </p>
+      </div>
+    </>
+  );
+}
+
+export default function Home() {
+  return (
+    <AuthGate layout="chat">
+      <ChatView />
+    </AuthGate>
   );
 }
