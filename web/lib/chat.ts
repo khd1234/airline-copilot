@@ -5,6 +5,7 @@ export type StreamEvent =
   | { type: "token"; text: string }
   | { type: "tool_start"; name: string; arguments: string }
   | { type: "tool_result"; name: string; ok: boolean }
+  | { type: "sources"; sources: { source: string; section: string }[] }
   | { type: "done"; provider: string }
   | { type: "auth_expired" }
   | { type: "error"; message: string }

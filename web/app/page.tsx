@@ -18,7 +18,13 @@ import { AuthError, streamChat, type ChatMessage } from "@/lib/chat";
 import type { PendingAction } from "@/lib/pending";
 
 type ToolStatus = { name: string; state: "running" | "done" | "failed" };
-type UiMessage = ChatMessage & { tools?: ToolStatus[]; approvals?: PendingAction[]; error?: string };
+type Source = { source: string; section: string };
+type UiMessage = ChatMessage & {
+  tools?: ToolStatus[];
+  approvals?: PendingAction[];
+  sources?: Source[];          // new
+  error?: string;
+};
 
 const TOOL_LABELS: Record<string, string> = {
   search_flights: "Searching flights",
@@ -28,6 +34,7 @@ const TOOL_LABELS: Record<string, string> = {
   list_my_bookings: "Listing your bookings",
   propose_booking: "Preparing a booking proposal",
   propose_cancel: "Preparing a cancellation proposal",
+  search_policies: "Searching policies",
 };
 
 const SUGGESTIONS = [
@@ -126,6 +133,8 @@ function ChatView() {
           updateLast((m) => ({ ...m, error: event.message }));
         } else if (event.type === "approval_required") {
           updateLast((m) => ({ ...m, approvals: [...(m.approvals ?? []), event.action] }));
+        } else if (event.type === "sources") {
+          updateLast((m) => ({ ...m, sources: event.sources }));
         }
       });
     } catch (e) {
@@ -193,6 +202,22 @@ function ChatView() {
                         <TypingDots />
                       </div>
                     ) : null}
+
+                    {!isUser && m.sources && m.sources.length > 0 && (
+                      <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                        <span className="text-xs text-subtle">Sources</span>
+                        {m.sources.map((s) => (
+                          <span
+                            key={`${s.source}-${s.section}`}
+                            title={s.source}
+                            className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface-2 px-2.5 py-1 text-xs text-muted"
+                          >
+                            <ShieldCheckIcon className="h-3 w-3 text-accent-text" />
+                            {s.section}
+                          </span>
+                        ))}
+                      </div>
+                    )}
 
                     {m.approvals?.map((a) => (
                       <div key={a.id} className="mt-3">

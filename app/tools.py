@@ -2,11 +2,10 @@ import json
 import re
 import hashlib
 import uuid
-from dataclasses import dataclass, field
-
 import httpx
+from dataclasses import dataclass, field
+from .config import BOOKING_API_URL, RAG_MIN_SCORE, RAG_TOP_K
 
-from .config import BOOKING_API_URL
 
 IATA = re.compile(r"^[A-Za-z]{3}$")
 DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -86,6 +85,32 @@ def get_fare_rules(ctx: ToolContext, fare_type: str):
     if not re.match(r"^[A-Za-z]{3,10}$", fare_type):
         return {"error": "invalid fare type"}
     return _get(f"/fare-rules/{fare_type}")
+
+def search_policies(ctx: ToolContext, query: str):
+    """Search the airline's policy documents (refunds, baggage, changes, delays)."""
+    if not isinstance(query, str) or not 3 <= len(query.strip()) <= 300:
+        return {"error": "query must be a short question or phrase"}
+
+    # Imported here so the agent still starts if the RAG database is down.
+    from .rag.search import search
+
+    try:
+        hits = search(query.strip(), k=RAG_TOP_K)
+    except Exception:
+        return {"error": "Policy search is unavailable right now"}
+
+    good = [h for h in hits if h.score >= RAG_MIN_SCORE]
+    if not good:
+        return {
+            "results": [],
+            "note": "No relevant policy text found. Tell the user you don't have that information.",
+        }
+    return {
+        "results": [
+            {"source": h.source, "section": h.section, "text": h.content, "score": round(h.score, 3)}
+            for h in good
+        ]
+    }
 
 def list_airports(ctx: ToolContext):
     return _get("/airports")
@@ -272,6 +297,22 @@ TOOLS = [
             },
         },
     },
+    {
+        "type": "function",
+        "function": {
+            "name": "search_policies",
+            "description": (
+                "Search the airline's written policies: cancellation and refund rules, baggage "
+                "allowance, date changes, delays, no-shows, name corrections. Use this for ANY "
+                "question about rules or policies. Pass the user's question as the query."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {"query": {"type": "string", "description": "The policy question, in plain words"}},
+                "required": ["query"],
+            },
+        },
+    },
 ]
 
 REGISTRY = {
@@ -282,4 +323,5 @@ REGISTRY = {
     "list_airports": list_airports,
     "propose_booking": propose_booking,
     "propose_cancel": propose_cancel,
+    "search_policies": search_policies, 
 }

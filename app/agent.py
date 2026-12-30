@@ -124,6 +124,19 @@ def stream_agent(messages: list[dict], token: str | None):
                 return
             ok = not (isinstance(result, dict) and "error" in result)
             yield {"type": "tool_result", "name": c["name"], "ok": ok}
+
+            if ok and c["name"] == "search_policies" and result.get("results"):
+                # Let the UI draw source chips. De-duplicate by (source, section).
+                seen, sources = set(), []
+                for r in result["results"]:
+                    if not isinstance(r, dict):
+                        continue
+                    key = (r["source"], r["section"])
+                    if key not in seen:
+                        seen.add(key)
+                        sources.append({"source": r["source"], "section": r["section"]})
+                yield {"type": "sources", "sources": sources}
+
             if ok and c["name"] in PROPOSAL_TOOLS:
                 # Tell the UI to draw an approval card. These fields came from Spring.
                 yield {"type": "approval_required", "action": {

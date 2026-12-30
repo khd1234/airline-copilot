@@ -1,7 +1,7 @@
 # Cancellation and Refunds
 
 ## Saver fare cancellation
-Saver fares are non-flexible. If you cancel a Saver booking more than 24 hours before departure, a cancellation fee of 30% of the fare applies and the rest is refunded to the original payment method. Within 24 hours of departure, Saver fares are not refundable.
+Saver fares are non-flexible. If you cancel a Saver booking more than 24 hours before departure, a cancellation fee of 25% of the fare applies and the rest is refunded to the original payment method. Within 24 hours of departure, Saver fares are not refundable.
 
 ## Flex fare cancellation
 Flex fares can be cancelled free of charge up to 4 hours before departure. Within 4 hours of departure, a cancellation fee of 10% of the fare applies.
